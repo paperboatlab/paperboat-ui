@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fitText, keyCap, portName } from "../../src/canvas/fit.ts";
+import { rotateIcon } from "../../src/canvas/geometry.ts";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 test("a text takes a smaller size before it is cut", () => {
@@ -54,6 +55,12 @@ const LOOK = `[...document.querySelectorAll(".compact-block")].map((b) => {
   };
 })`;
 
+test("a turned part still says its names", () => {
+  const ports = [{ id: "D9", class: "In", side: "left" as const, at: 50 }];
+  assert.equal(rotateIcon({ g: [], names: true, ports }, { rotation: 180 }).names, true);
+  assert.equal(rotateIcon({ g: [], ports }, { rotation: 180 }).names, undefined);
+});
+
 test("nothing a plate shows leaves it, and its caption is never wider than a card", {
   skip: NO_CHROMIUM,
   timeout: 120_000,
@@ -61,11 +68,11 @@ test("nothing a plate shows leaves it, and its caption is never wider than a car
   const chrome = await openChromium("plate-fits", { width: 1100, height: 600 });
   try {
     await chrome.navigate(await chrome.bundle("test/canvas/plateFits.page.tsx"));
-    for (let i = 0; i < 50 && !(await chrome.ev<boolean>(`document.querySelectorAll(".plate").length > 13`)); i++)
+    for (let i = 0; i < 50 && !(await chrome.ev<boolean>(`document.querySelectorAll(".plate").length > 15`)); i++)
       await sleep(100);
     await chrome.ev(`document.fonts.ready.then(() => 0)`);
     const seen = await chrome.ev<Seen[]>(LOOK);
-    assert.equal(seen.length, 14);
+    assert.equal(seen.length, 16);
     for (const s of seen) {
       assert.deepEqual(s.out, [], `${s.id}: texts that leave the plate`);
       assert.deepEqual(s.over, [], `${s.id}: names over its drawing`);
@@ -79,6 +86,10 @@ test("nothing a plate shows leaves it, and its caption is never wider than a car
     assert.deepEqual(of("Sum").words, ["+", "+", "−", "+", "−"]);
     assert.equal(of("Replace").value, "a long text to find→another", "the value whole on hover");
     assert.equal(of("Replace none").value, null, "nothing to say, nothing said");
+    const names = ["D9", "D10", "angle", "load", "A0", "A1", "current", "speed"];
+    assert.deepEqual(of("Part").words, names, "a part's ports say their names");
+    assert.equal(of("Part").width, 194, "three cells hold them");
+    assert.ok(of("Narrow part").width > 66, "a plate too narrow for its names grows");
   } finally {
     await chrome.close();
   }

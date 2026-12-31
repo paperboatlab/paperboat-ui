@@ -72,7 +72,8 @@ export function rotateIcon(icon: IconDef, place: PlacementTransform): IconDef {
   const swap = rot === 90 || rot === 270;
   const w = swap ? icon.h : icon.w;
   const h = swap ? icon.w : icon.h;
-  return { ...(w && w !== 1 ? { w } : {}), ...(h && h !== 1 ? { h } : {}), g, ...(ports ? { ports } : {}) } as IconDef;
+  const names = icon.names ? { names: true } : {};
+  return { ...(w && w !== 1 ? { w } : {}), ...(h && h !== 1 ? { h } : {}), g, ...(ports ? { ports } : {}), ...names };
 }
 
 const SIDES_CW: Side[] = ["top", "right", "bottom", "left"];

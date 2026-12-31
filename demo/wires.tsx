@@ -5,7 +5,7 @@
 // ?thick pulls wires 2 px in red, to see that a pulled one looks as the app says. ?heat has a wire at a hidden port,
 // ?elements one that is of a single element of its port, ?standin adds a block with a port that only takes what
 // stands in for something real, and the wire to it. ?below shows the heat ports and wires two: a block's name then
-// stands beside the wire at its bottom.
+// stands beside the wire at its bottom. ?names adds a part that names its ports, as a board with a motor on it would.
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -84,6 +84,21 @@ const PIN_BLOCK: BlockDef = {
   view: { compact: true, glyph: "pin" },
 };
 
+/** ?names: a part that says its ports' names inside its plate. */
+const BOARD: IconDef = {
+  w: 3,
+  h: 2,
+  names: true,
+  g: [],
+  ports: [
+    { id: "D9", class: "In", side: "left", at: 33 },
+    { id: "load", class: "In", side: "left", at: 66 },
+    { id: "A0", class: "Out", side: "right", at: 25 },
+    { id: "D2", class: "Out", side: "right", at: 50 },
+    { id: "speed", class: "Out", side: "right", at: 75 },
+  ],
+};
+
 function Plate({ id, data, selected }: NodeProps<Node<{ part: string }>>) {
   if (data.part === "pin")
     return <CompactBlock id={id} def={PIN_BLOCK} params={{}} selected={!!selected} connectors={CONNECTORS} />;
@@ -94,7 +109,7 @@ function Plate({ id, data, selected }: NodeProps<Node<{ part: string }>>) {
     inputs: [],
     outputs: [],
     params: [],
-    view: { compact: true, icon: icon(PARTS[data.part]) },
+    view: { compact: true, icon: data.part === "board" ? BOARD : icon(PARTS[data.part]) },
   };
   const params: Record<string, boolean> = q.has("below") ? { useHeat: true } : {};
   return <CompactBlock id={id} def={def} params={params} selected={!!selected} connectors={CONNECTORS} />;
@@ -117,13 +132,17 @@ const NODES: Node[] = [
   at("l", "resistor", 280, 440),
   at("gnd", "ground", 160, 480),
   ...(q.has("standin") ? [at("model", "source", 460, 320), at("knob", "pin", 620, 320)] : []),
+  ...(q.has("names") ? [at("motor", "board", 460, 24)] : []),
 ];
 
 /** The connector of a port, for the fit rules and the wire's look. */
 const connectorAt = (nodes: Node[], node: string, handle: string | null | undefined) => {
   const part = nodes.find((n) => n.id === node)?.data.part as string;
-  const port = PARTS[part]?.find((p) => p[0] === handle);
-  return port && CONNECTORS[port[1]];
+  const cls =
+    part === "board"
+      ? BOARD.ports?.find((p) => p.id === handle)?.class
+      : PARTS[part]?.find((p) => p[0] === handle)?.[1];
+  return cls ? CONNECTORS[cls as keyof typeof CONNECTORS] : undefined;
 };
 type Wire = Edge<{ bends?: Point[] }>;
 const wire = (a: string, b: string): Wire => {
