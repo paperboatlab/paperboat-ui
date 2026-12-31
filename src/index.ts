@@ -208,7 +208,7 @@ export {
 export { settingItems, type FindableSetting } from "./settings/settingItems.ts";
 export { TransferDialog, TransferPreview, type TransferTarget } from "./transfer/Transfer.tsx";
 export * from "./transfer/transferModel.ts";
-export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./theme/scale.ts";
+export { applyScale, isScale, pageZoom, placeIn, SCALES, useScale, type Placed, type Scale } from "./theme/scale.ts";
 export { useDismiss, useFocusReturn } from "./dialogs/dismiss.tsx";
 export { useInWindow } from "./dialogs/inWindow.ts";
 export { dialogOpen } from "./dialogs/modal.ts";
