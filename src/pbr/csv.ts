@@ -1,6 +1,7 @@
 // The container's CSV dialect (paperboat docs/pbr/container.md 3.1 and 3.4): RFC 4180 with `\n` line ends, a cell
 // quoted only when it must be, the empty string quoted, an empty unquoted cell missing. Writing is a line at a time;
-// reading is a parser fed text in chunks, so a table of any size is read row by row, never whole.
+// reading is a parser fed text in chunks, so a table of any size is read row by row, never whole. A CSV file somebody
+// has is read by the same parser (`csvFileRows`).
 import { PbrError } from "./error.ts";
 
 /** A cell as read: its text, or null when it was missing (an empty unquoted cell). `""` is the empty string. */
@@ -32,8 +33,13 @@ export class CsvParser {
   #started = false; // the row has begun (a character after the last `\n`)
   #cr = false; // a `\r` held back, in case a `\n` follows
   #line = 1;
+  #spaced: boolean;
   /** Rows the parser has returned. */
   rows = 0;
+  /** `spaced`: a quoted cell may have spaces and tabs round it, as in a file written by hand. */
+  constructor({ spaced = false }: { spaced?: boolean } = {}) {
+    this.#spaced = spaced;
+  }
   /** Lines read so far, for an error's message. */
   get line() {
     return this.#line;
@@ -53,14 +59,13 @@ export class CsvParser {
       }
       if (ch === "\n") this.#line++;
       // a plain run of cell text is taken in one slice: the common case of a table's numbers
-      if (!this.#inQuotes && !this.#afterQuote && ch !== "," && ch !== "\n" && ch !== '"') {
+      if (!this.#inQuotes && !this.#quoted && ch !== "," && ch !== "\n" && ch !== '"') {
         let j = i + 1;
         while (j < text.length) {
           const c = text.charCodeAt(j);
           if (c === 44 || c === 10 || c === 13 || c === 34) break;
           j++;
         }
-        if (this.#quoted) this.#bad("text after a closing quote");
         this.#cell += text.slice(i, j);
         this.#started = true;
         i = j - 1;
@@ -105,20 +110,21 @@ export class CsvParser {
         this.#inQuotes = true;
         return;
       }
-      if (ch !== "," && ch !== "\n") this.#bad("text after a closing quote");
     }
     if (ch === ",") this.#endCell();
     else if (ch === "\n") {
       this.#endCell();
       out.push(this.#endRow());
+    } else if (this.#quoted) {
+      // past the closing quote
+      if (!this.#spaced || (ch !== " " && ch !== "\t")) this.#bad("text after a closing quote");
     } else if (ch === '"') {
-      if (this.#cell !== "" || this.#quoted) this.#bad("a quote inside an unquoted cell");
+      if (this.#cell !== "" && !(this.#spaced && /^[ \t]*$/.test(this.#cell)))
+        this.#bad("a quote inside an unquoted cell");
+      this.#cell = "";
       this.#quoted = true;
       this.#inQuotes = true;
-    } else {
-      if (this.#quoted) this.#bad("text after a closing quote");
-      this.#cell += ch;
-    }
+    } else this.#cell += ch;
   }
 
   #endCell() {
@@ -149,4 +155,23 @@ export class CsvParser {
 export function parseCsv(text: string, whole = true): CsvCell[][] {
   const p = new CsvParser();
   return [...p.push(text), ...p.end(whole)];
+}
+
+/** A CSV file somebody has, as RFC 4180 says: its rows, each with the line of the file that it starts on and its cells
+ * without the spaces round them, "" where one holds nothing. The byte order mark and lines with nothing in any cell are
+ * left out, a quoted cell may have spaces round it, and the last line needs no newline. A quote out of place is a
+ * `PbrError`. A row at a time, so who wants only the columns' names reads no further. */
+export function* csvFileRows(text: string): Generator<{ line: number; cells: string[] }> {
+  const parser = new CsvParser({ spaced: true });
+  let line = 1;
+  function* taken(rows: CsvCell[][]) {
+    for (const row of rows) {
+      const cells = row.map((c) => c?.trim() ?? "");
+      if (cells.some((c) => c !== "")) yield { line, cells };
+      line = parser.line;
+    }
+  }
+  // a line at a time, so that a row knows its line and no more is read than is asked for
+  for (const [part] of text.replace(/^\uFEFF/, "").matchAll(/[^\n]*\n?/g)) yield* taken(parser.push(part));
+  yield* taken(parser.end(true));
 }
