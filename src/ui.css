@@ -333,6 +333,14 @@ html[data-dragging], html[data-dragging] * { cursor: grabbing !important; }
 .well.sm { min-height: 26px; height: 26px; padding: 0 8px; }  /* a compact form: an open row's editor */
 .well input, .well select { all: unset; flex: 1; min-width: 0; font: inherit; color: inherit; }
 .well em { font-style: normal; color: var(--text-muted); margin-left: auto; }
+/* a number field's two arrows (NumberField's `arrows`), one over the other at its end */
+.number-arrows { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.number-arrows-keys { flex: none; display: flex; flex-direction: column; }
+.number-arrows-keys button { all: unset; display: flex; justify-content: center; align-items: center; width: 16px; height: 11px; overflow: hidden; border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; }
+.number-arrows-keys button:focus-visible { outline: 2px solid var(--focus); }
+.number-arrows-keys button:hover:not(:disabled) { color: var(--text); background: var(--surface-raised); }
+.number-arrows-keys button:disabled { opacity: 0.4; cursor: default; }
+.number-arrows-keys button:first-child .pb-icon { rotate: 180deg; }
 /* a dropdown (Select.tsx): the well shows the choice and a chevron, and opens the kit's menu with the choice checked */
 .select-wrap { position: relative; display: inline-flex; min-width: 0; }
 .well.select {
