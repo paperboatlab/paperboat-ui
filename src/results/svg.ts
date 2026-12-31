@@ -84,13 +84,22 @@ export type SvgFigure = {
   events?: { t: number; name: string }[];
   /** The names under the plot; a caller that shows them as its own text takes them and draws with `[]`. */
   legend: { label: string; unit: string; slot: number; dash: readonly number[] }[];
-  grid?: boolean;
+  /** The grid: lines both ways (default), across from the y axis' numbers alone (`"y"`, as ResultsPlot has them), or
+   *  none. */
+  grid?: boolean | "y";
+  /** `false`: open axes, as the live plots have them: no frame round the plot, each unit over its numbers, and the
+   *  numbers' column no wider than they take. */
+  frame?: boolean;
+  /** The length of a mark at each number, outside the plot, as Plot2D has them; none by default. */
+  ticks?: number;
 };
 
 export type SvgSize = { width?: number; height?: number; inks?: SvgInks };
 
 /** A y axis's width, and its x margin, at least; wider where the labels need it. */
 const AXIS_W = 52;
+/** The same with open axes, where no unit stands beside the numbers. */
+const OPEN_W = 38;
 /** A character of a tick label: 10 px of the monospaced face, with no DOM to measure it. */
 const CHAR_W = 6;
 const LEGEND_H = 22;
@@ -112,7 +121,8 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   const W = size.width ?? 720,
     H = size.height ?? 360,
     inks = size.inks ?? SVG_INKS.light;
-  const top = fig.title ? 28 : 10;
+  const open = fig.frame === false;
+  const top = fig.title ? 28 : open && fig.axes.some((a) => a.unit) ? 18 : 10;
   const bottom = H - X_AXIS_H - (fig.legend.length ? LEGEND_H : 0);
   const lanes = Math.max(1, ...fig.axes.map((a) => a.lane + 1));
   const laneH = (bottom - top - LANE_GAP * (lanes - 1)) / lanes;
@@ -120,9 +130,12 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   // Each y axis's ticks, and the width that holds their labels beside the unit.
   const yTicks = fig.axes.map((a) => niceTicks(a.range[0], a.range[1], Math.max(2, Math.round(laneH / 40))));
   const yLabels = yTicks.map((ticks) => tickLabels(ticks, tickText));
-  const widths = yLabels.map((labels) => Math.max(AXIS_W, widest(labels) + 20));
+  const least = open ? OPEN_W : AXIS_W;
+  const widths = yLabels.map((labels, i) =>
+    Math.max(least, widest(labels) + (open ? 14 : 20), open ? fig.axes[i].unit.length * CHAR_W + 8 : 0),
+  );
   const sum = (side: SvgAxis["side"]) => fig.axes.reduce((w, a, i) => (a.side === side ? w + widths[i] : w), 0);
-  const left = Math.max(AXIS_W, ...fig.axes.map((a, i) => (a.side === "left" ? widths[i] : 0)));
+  const left = Math.max(least, ...fig.axes.map((a, i) => (a.side === "left" ? widths[i] : 0)));
   const [x0, x1] = fig.x.range;
   // The x ticks, then room for half of the last one's label past the plot.
   const beside = Math.max(12, sum("right"));
@@ -152,17 +165,22 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   out.push("</defs>");
 
   // The grid and the axes.
+  const mark = fig.ticks ?? 0;
+  const tick = (x1: number, y1: number, x2: number, y2: number) =>
+    `<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${inks.strong}" stroke-width="1"/>`;
   for (let k = 0; k < lanes; k++) {
     const t = laneTop(k);
-    if (fig.grid !== false)
+    if (fig.grid !== false && fig.grid !== "y")
       for (const x of xTicks)
         out.push(
           `<line x1="${n(X(x))}" y1="${n(t)}" x2="${n(X(x))}" y2="${n(t + laneH)}" stroke="${inks.grid}" stroke-width="1"/>`,
         );
-    out.push(
-      `<rect x="${n(box.left)}" y="${n(t)}" width="${n(box.right - box.left)}" height="${n(laneH)}" fill="none" stroke="${inks.strong}" stroke-width="1"/>`,
-    );
+    if (fig.frame !== false)
+      out.push(
+        `<rect x="${n(box.left)}" y="${n(t)}" width="${n(box.right - box.left)}" height="${n(laneH)}" fill="none" stroke="${inks.strong}" stroke-width="1"/>`,
+      );
   }
+  if (mark) for (const x of xTicks) out.push(tick(X(x), box.bottom, X(x), box.bottom + mark));
   for (const [i, x] of xTicks.entries())
     out.push(
       `<text x="${n(X(x))}" y="${n(box.bottom + 14)}" text-anchor="middle" fill="${inks.muted}">${esc(xLabels[i])}</text>`,
@@ -185,11 +203,16 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
         out.push(
           `<line x1="${n(box.left)}" y1="${n(py)}" x2="${n(box.right)}" y2="${n(py)}" stroke="${inks.grid}" stroke-width="1"/>`,
         );
+      if (mark) out.push(tick(edge, py, left ? edge - mark : edge + mark, py));
       out.push(
-        `<text x="${n(left ? edge - 4 : edge + 4)}" y="${n(py + 3)}" text-anchor="${left ? "end" : "start"}" fill="${ink}">${esc(yLabels[i][k])}</text>`,
+        `<text x="${n(left ? edge - 4 - mark : edge + 4 + mark)}" y="${n(py + 3)}" text-anchor="${left ? "end" : "start"}" fill="${ink}">${esc(yLabels[i][k])}</text>`,
       );
     }
-    if (a.unit) {
+    if (a.unit && open)
+      out.push(
+        `<text x="${n(left ? edge - 4 - mark : edge + 4 + mark)}" y="${n(t - 6)}" text-anchor="${left ? "end" : "start"}" fill="${ink}">${esc(a.unit)}</text>`,
+      );
+    else if (a.unit) {
       const ux = left ? edge - box.left + 8 : edge + widths[i] - 6;
       const uy = t + laneH / 2;
       out.push(

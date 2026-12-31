@@ -489,6 +489,9 @@ const fig = await resultsFigure(results, { title: false, px: 360 }); // fig.lege
 const narrow = figureSvg({ ...fig, legend: [] }, { width: 360, height: 280 });
 ```
 
+A figure is drawn in a frame with a grid. For the look of a live plot set `frame: false` on it (open axes), `grid: "y"`
+(the lines across alone, as ResultsPlot) or `false`, and `ticks` (the marks' length, as Plot2D has them).
+
 ## The file tree
 
 `FileTree` (`@paperboatlab/ui/files`) is every app's Files tree: the host gives it the entries and does the changes,
