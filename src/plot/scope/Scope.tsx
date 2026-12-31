@@ -33,6 +33,7 @@ import { isCopyPicture } from "../core/keys.ts";
 import type { ResultsSave } from "../ResultsExport.tsx";
 import type { LiveStatus } from "../resultsplot/live.ts";
 import type { ScreenHandle } from "../resultsplot/screen.ts";
+import { axisUnits } from "../resultsplot/model.ts";
 import { ResultsPlot } from "../ResultsPlot.tsx";
 import { copyText } from "../../plainHttp.ts";
 import { scopePeaks, type Shown } from "./data.ts";
@@ -110,7 +111,8 @@ export function Scope({
   const set = (patch: Partial<ScopeSettings>) => onSettings?.({ ...settings, ...patch });
   // Every channel keeps its slot (colour, line) when others hide: k is its place in `channels`.
   const shown: Shown[] = channels.map((c, k) => ({ c, k })).filter(({ c }) => !hidden.has(c.id));
-  const units = [...new Set(shown.map(({ c }) => c.unit ?? ""))];
+  const unitsOn = (of: readonly Shown[]) => axisUnits(of.map(({ c }) => ({ unit: c.unit ?? "" })));
+  const units = [...new Set(unitsOn(shown))];
   /** In time, one lane per unit, top first (REBRAND: the Scope in lanes). */
   const lanes = mode === "time" ? Math.max(1, units.length) : 1;
 
@@ -361,7 +363,7 @@ export function Scope({
           <>
             {lanes < 2 && (
               <span className="scope-unit y">
-                {mode === "fft" ? "dB" : mode === "xy" ? shown[1]?.c.unit : units[0]}
+                {mode === "fft" ? "dB" : mode === "xy" ? unitsOn(shown.slice(1))[0] : units[0]}
               </span>
             )}
             <span className="scope-unit x">{mode === "fft" ? "Hz" : mode === "xy" ? shown[0]?.c.unit : "s"}</span>

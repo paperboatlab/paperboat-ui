@@ -8,6 +8,7 @@
 import type { TomlTable } from "../pbr/manifest.ts";
 import {
   axisName,
+  axisUnits,
   type Axis,
   type Drawn,
   drawnOf,
@@ -407,7 +408,8 @@ export function drawnFigure(
   const base = { title: o.title, grid: o.grid, legend };
   if (o.mode === "xy") {
     const xs = pairs.map((p) => ({ ...p, data: xyData(p.x, p.y, 20_000) }));
-    const units = [...new Set(xs.map((p) => p.y.unit))];
+    const on = axisUnits(xs.map((p) => p.y));
+    const units = [...new Set(on)];
     const xr = o.xScale ?? padded(extent(...xs.map((p) => p.data.x)));
     return {
       ...base,
@@ -416,12 +418,12 @@ export function drawnFigure(
         unit,
         side: i ? "right" : "left",
         lane: 0,
-        range: padded(extent(...xs.filter((p) => p.y.unit === unit).map((p) => p.data.y))),
+        range: padded(extent(...xs.filter((_, j) => on[j] === unit).map((p) => p.data.y))),
       })),
-      series: xs.map((p) => ({
+      series: xs.map((p, j) => ({
         x: p.data.x,
         y: p.data.y,
-        axis: units.indexOf(p.y.unit),
+        axis: units.indexOf(on[j]),
         slot: p.y.slot,
         dash: p.y.dash,
       })),
