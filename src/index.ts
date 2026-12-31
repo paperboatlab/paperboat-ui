@@ -239,6 +239,8 @@ export {
   type ExampleOfferProps,
   type ExampleOfferStep,
 } from "./offers/ExampleOffer.tsx";
+export { AppOffer } from "./offers/AppOffer.tsx";
+export { appOffer, type NeedsApp } from "./offers/appOfferModel.ts";
 export { OfferAdds, PackageOffer, type OfferRow } from "./offers/PackageOffer.tsx";
 export { copyExampleTo, useExampleOffer, type OfferedExample } from "./offers/useExampleOffer.ts";
 export {
