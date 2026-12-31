@@ -114,6 +114,7 @@ const NO_RING: Record<string, string> = {
   ".pb-plot2d-plot": "the plot round it takes the focus",
   ".dialog": "a window, not a control",
   ".dialog.other-place > .dialog-body > p": "words, not a control: the focus waits there, on no key",
+  ".dialog.access-ended p": "words, not a control: the focus waits there, on no key",
   ".pb-float": "a window, not a control",
   ".panel.side.hidden.overlay > .panel-inner": "a panel, not a control",
   "[data-pb-held]": "a main view, not a control",

@@ -114,7 +114,18 @@ test(
   async () => {
     await open(960, 600);
     const at: Record<string, string> = {};
-    for (const name of ["offer", "unsaved", "notAHub", "stopped", "confirm", "changed", "askOpen", "otherPlace"]) {
+    for (const name of [
+      "offer",
+      "unsaved",
+      "notAHub",
+      "stopped",
+      "confirm",
+      "changed",
+      "askOpen",
+      "otherPlace",
+      "accessEnded",
+      "takenOut",
+    ]) {
       await show(name);
       at[name] = await page.ev<string>(
         `(() => { const f = document.activeElement; return f.tagName === "BUTTON" ? f.firstChild.textContent : f.tagName; })()`,
@@ -129,6 +140,8 @@ test(
       changed: "Not now",
       askOpen: "Cancel",
       otherPlace: "P", // on the words: Enter does nothing
+      accessEnded: "P",
+      takenOut: "P",
     });
   },
 );
