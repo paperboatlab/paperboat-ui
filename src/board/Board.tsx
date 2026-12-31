@@ -8,6 +8,7 @@
 // and Delete; `onRemove` gives what Undo needs), and a drop target (`drop`: the cells a drag will take light up under
 // the pointer; the drop gives back its cell). Motion is the kit's tokens only (motion.ts, board.css).
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -22,6 +23,7 @@ import {
 } from "react";
 import { Key, RemoveKey } from "../controls/Key.tsx";
 import { Segmented } from "../controls/controls.tsx";
+import { pressToDrag } from "../controls/dragGesture.ts";
 import {
   CELLS,
   gridColumns,
@@ -62,6 +64,7 @@ import { composing } from "../controls/composing.ts";
 export const GAP = 12; // px between cells
 export const ROW = 116; // px, one cell's height
 const MIN_CELL = 96; // px: a Board too narrow for the layout's columns gets fewer
+const BAND = 10; // px on the screen: what a live card is dragged by, round its edge (`bare`)
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -137,7 +140,9 @@ export type BoardProps<C extends BoardCard = BoardCard> = {
   arrange: boolean;
   /** Arrange without its bar, its size keys and its ×, for a page where nothing may stand over the cards (a slide): a
    *  card is dragged where it stands or moved with the arrow keys, a resizable one by its corner, which shows under the
-   *  pointer or with the keyboard; the cells show only while a card is dragged or resized. */
+   *  pointer or with the keyboard; the cells show only while a card is dragged or resized. A `live` card's inside stays
+   *  as it is without Arrange: it is dragged by its edge (the move pointer and its outline show where), or by a finger
+   *  held on it, and its own keys work once its inside has the focus. */
   bare?: boolean;
   /** The open tab (the layout's tabs), and a change of it. */
   tab: string;
@@ -322,9 +327,15 @@ export function Board<C extends BoardCard>({
   // the room a page has, for the scale it is shown at
   const [fit, setFit] = useState<HTMLDivElement | null>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
+  // the gap the app's styles give a page's cells: a live card's band takes half of it at the most
+  const [gap, setGap] = useState(GAP);
   useLayoutEffect(() => {
     if (!fit) return;
-    const read = () => setRoom({ w: fit.clientWidth, h: fit.clientHeight });
+    const read = () => {
+      setRoom({ w: fit.clientWidth, h: fit.clientHeight });
+      const cells = fit.querySelector(".board-grid");
+      if (cells) setGap(parseFloat(getComputedStyle(cells).columnGap) || 0);
+    };
     const watch = new ResizeObserver(read);
     watch.observe(fit);
     read();
@@ -454,6 +465,51 @@ export function Board<C extends BoardCard>({
     setLeaving((s) => new Set(s).add(block));
     timers.current.push(window.setTimeout(done, fade));
   };
+
+  // a finger held on a live card takes it: its edge is too thin for one
+  const touched = useRef(false); // the last press on a live card was a finger's
+  const holding = useRef(false);
+  const giveUp = useRef<(() => void) | null>(null);
+  useEffect(() => () => giveUp.current?.(), []);
+  const hold = (e: PointerEvent<HTMLElement>, p: Placed) => {
+    touched.current = e.pointerType === "touch";
+    if (!touched.current || !e.isPrimary || !grid.current || (e.target as Element).closest(".board-cell-grip")) return;
+    const card = e.currentTarget,
+      pointer = e.pointerId,
+      c = cellAt(e);
+    const d: Drag = { kind: "instrument", id: p.block, dx: Math.max(0, c.col - p.col), dy: Math.max(0, c.row - p.row) };
+    let to: { col: number; row: number } | null = null;
+    giveUp.current = pressToDrag(e.nativeEvent, grid.current, {
+      hold: true,
+      onStart: () => {
+        holding.current = true;
+        card.setPointerCapture(pointer); // what was under the finger moves no more
+        drag.current = d;
+        setDragging(d);
+      },
+      onMove: (clientX, clientY) => {
+        to = landingAt({ clientX, clientY });
+        setTarget(to);
+      },
+      onEnd: (started, drop) => {
+        holding.current = false;
+        if (!started) return;
+        if (drop && to) moveTo(d, to.col, to.row);
+        stop();
+      },
+    });
+  };
+  // and the page mustn't scroll under it: the listener is on the card from the start, or it is too late
+  const still = useCallback((card: HTMLElement | null) => {
+    if (!card) return;
+    const on = (e: TouchEvent) => {
+      if (holding.current) e.preventDefault();
+    };
+    card.addEventListener("touchmove", on, { passive: false });
+    return () => card.removeEventListener("touchmove", on);
+  }, []);
+  // a page shown small: the band stays as wide on the screen
+  const zoom = scale || 1;
 
   const dragged = dragging ? sizeOf(dragging) : undefined;
   const textual = (d: PlacedDeco | undefined) => d !== undefined && (d.kind === "label" || d.kind === "section");
@@ -622,7 +678,16 @@ export function Board<C extends BoardCard>({
           <div
             ref={grid}
             className={`board-grid${arrange ? " arranging" : ""}${bare ? " bare" : ""}`}
-            style={{ "--cols": columns, "--rows": deep, "--row": `${ROW}px`, "--gap": `${GAP}px` } as CSSProperties}
+            style={
+              {
+                "--cols": columns,
+                "--rows": deep,
+                "--row": `${ROW}px`,
+                "--gap": `${GAP}px`,
+                "--band": bare ? `${BAND / zoom}px` : undefined,
+                "--band-out": bare ? `${Math.min(BAND / 2 / zoom, gap / 2)}px` : undefined,
+              } as CSSProperties
+            }
             onDragOver={(e) => {
               if (!drag.current) return;
               e.preventDefault();
@@ -759,20 +824,23 @@ export function Board<C extends BoardCard>({
                 <RemoveKey label={`Remove ${name} (Delete)`} title="Remove (Delete)" onClick={() => remove(p.block)} />
               );
               const spanned = p.span || spanning?.block === p.block;
+              const live = bare && !!c.live;
+              const drags = { kind: "instrument" as const, id: p.block, col: p.col, row: p.row };
               return (
                 // biome-ignore lint/a11y/noStaticElementInteractions: a card is dragged and keyed in Arrange, removed by Delete
                 <div
                   key={p.block}
                   data-card={p.block}
                   data-glide={p.block}
+                  ref={live ? still : undefined}
                   style={area(p)}
-                  className={`board-cell size-${p.size}${dragging?.kind === "instrument" && dragging.id === p.block ? " dragging" : ""}${spanning?.block === p.block ? " spanning" : ""}${leaving.has(p.block) ? " leaving" : ""}${landing === p.block ? " landing" : ""}`}
-                  draggable={canEdit && !spanning && !leaving.has(p.block)}
+                  className={`board-cell size-${p.size}${live ? " live" : ""}${dragging?.kind === "instrument" && dragging.id === p.block ? " dragging" : ""}${spanning?.block === p.block ? " spanning" : ""}${leaving.has(p.block) ? " leaving" : ""}${landing === p.block ? " landing" : ""}`}
+                  draggable={canEdit && !live && !spanning && !leaving.has(p.block)}
                   // biome-ignore lint/a11y/noNoninteractiveTabindex: a card takes the focus to move it, or to remove it
                   tabIndex={canEdit || removable ? 0 : undefined}
                   aria-label={
                     canEdit
-                      ? `${name}: drag or use the arrow keys to move it${removable ? ", Delete to remove it" : ""}`
+                      ? `${name}: drag ${live ? "its edge " : ""}or use the arrow keys to move it${removable ? ", Delete to remove it" : ""}`
                       : removable
                         ? `${name}: Delete to remove it`
                         : undefined
@@ -781,14 +849,36 @@ export function Board<C extends BoardCard>({
                   onAnimationEnd={(e) => {
                     if (e.target === e.currentTarget && landing === p.block) setLanding(null);
                   }}
-                  onDragStart={(e) =>
-                    spanning
-                      ? e.preventDefault()
-                      : startDrag(e, { kind: "instrument", id: p.block, col: p.col, row: p.row })
-                  }
+                  onDragStart={live ? undefined : (e) => (spanning ? e.preventDefault() : startDrag(e, drags))}
                   onDragEnd={stop}
+                  onPointerDownCapture={live && canEdit ? (e) => hold(e, p) : undefined}
                 >
-                  {face(p, c)}
+                  {live ? (
+                    // a press inside takes the focus, so the arrow keys are the inside's and don't move the card
+                    <div className="board-cell-inside" tabIndex={-1}>
+                      {face(p, c)}
+                    </div>
+                  ) : (
+                    face(p, c)
+                  )}
+                  {live && canEdit && (
+                    <>
+                      {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer's edge; the arrows are the keyboard's */}
+                      <span
+                        className="board-cell-band"
+                        aria-hidden="true"
+                        draggable={!spanning && !leaving.has(p.block)}
+                        onDragStart={(e) => {
+                          if (touched.current) return e.preventDefault(); // the held finger drags it
+                          const card = e.currentTarget.parentElement!,
+                            r = card.getBoundingClientRect();
+                          e.dataTransfer.setDragImage(card, e.clientX - r.left, e.clientY - r.top);
+                          startDrag(e, drags);
+                        }}
+                      />
+                      <span className="board-cell-edge" aria-hidden="true" />
+                    </>
+                  )}
                   {(!canEdit || bare) && (own || x) && (
                     // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
                     <span className="board-cell-keys" ref={keysRoom} onClick={(e) => e.stopPropagation()}>

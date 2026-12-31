@@ -8,6 +8,8 @@ import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
 // - the corner and a drag land in the cell under the pointer at 60 % and at 150 %, and the corner is its own size there;
 // - nothing goes below the last row, and a change that would leave a card without room is not taken;
 // - `bare`: no bar, size keys or cells until a card is dragged or resized, the corner only under the pointer.
+// - a `live` card on a bare Board: its inside takes the pointer and the keys, a 10 px band round it drags it, the
+//   corner lies over the band, two bands don't cross, and a finger held anywhere on it drags it.
 
 let page: Chromium, url: string;
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
@@ -166,6 +168,129 @@ test(
     assert.equal(await count(".board-slot"), 0);
   },
 );
+
+test("bare, a live card: dragged by the band round it, its inside left alone", options, async () => {
+  for (const at of [0.6, 1.5]) {
+    await open(at, "&bare&live");
+    await ev(`document.querySelector(".try-keys button").click()`);
+    await page.until(`!!document.querySelector(".board-cell-band")`);
+    await page.settle();
+    const card = (id: string) => `.board-cell[data-card="${id}"]`;
+    // what the pointer would be on at (x, y): "plot band", "plot inside", "plot corner" or "-"
+    const on = (x: number, y: number) =>
+      ev<string>(`(() => { const e = document.elementFromPoint(${x}, ${y}), c = e?.closest(".board-cell");
+        if (!c) return "-";
+        const part = e.closest(".board-cell-band") ? "band" : e.closest(".board-cell-grip") ? "corner" : "inside";
+        return c.dataset.card + " " + part; })()`);
+    const plot = await rect(card("plot")),
+      part = await rect(card("part")),
+      out = Math.min(5, (12 * at) / 2), // the kit's gap of 12 px, on this page
+      y = plot.y + plot.h / 2;
+    const band = await rect(`${card("plot")} .board-cell-band`);
+    assert.ok(Math.abs(plot.x - band.x - out) < 0.5, `${plot.x - band.x} px outside at ${at}`);
+    for (const [x, what] of [
+      [plot.x - out + 0.7, "plot band"],
+      [plot.x + 10 - out - 0.7, "plot band"],
+      [plot.x + 10 - out + 0.7, "plot inside"],
+      [plot.x + plot.w / 2, "plot inside"],
+      [plot.x - out - 0.7, "-"],
+    ] as const)
+      assert.equal(await on(x, y), what, `at ${at}, ${x - plot.x} px into the card`);
+    // between two cards each has its side of the gap
+    const middle = (plot.x + plot.w + part.x) / 2;
+    assert.equal(await on(middle - 0.7, y), out < 5 ? "plot band" : "-", `left of the gap's middle at ${at}`);
+    assert.equal(await on(middle + 0.7, y), out < 5 ? "part band" : "-", `right of it at ${at}`);
+    // the corner lies over the band
+    const grip = await rect(`${card("plot")} .board-cell-grip`);
+    assert.equal(await on(grip.x + grip.w / 2, grip.y + grip.h / 2), "plot corner");
+
+    // the move pointer and the outline, only in the band
+    const style = (selector: string, of: string) =>
+      ev<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).${of}`);
+    assert.equal(await style(`${card("plot")} .board-cell-band`, "cursor"), "move");
+    await mouse("mouseMoved", plot.x + 1, y);
+    await page.until(`getComputedStyle(document.querySelector('${card("plot")} .board-cell-edge')).opacity === "1"`);
+    await mouse("mouseMoved", plot.x + plot.w / 2, y);
+    await page.until(`getComputedStyle(document.querySelector('${card("plot")} .board-cell-edge')).opacity === "0"`);
+
+    // a drag that starts inside is the inside's own: no cells, nothing moves; one from the band moves the card
+    const dragFrom = (selector: string, to: [number, number]) =>
+      ev<number>(`(async () => {
+        const src = document.querySelector(${JSON.stringify(selector)}), grid = document.querySelector(".board-grid");
+        const dt = new DataTransfer(), r = src.getBoundingClientRect();
+        const fire = (t, type, p) => t.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, ...p }));
+        const frame = () => new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+        fire(src, "dragstart", { clientX: r.x + 2, clientY: r.y + 2 }); await frame();
+        const at = { clientX: ${to[0]}, clientY: ${to[1]} };
+        fire(grid, "dragover", at); await frame();
+        const cells = document.querySelectorAll(".board-slot").length;
+        fire(grid, "drop", at); fire(src, "dragend", {}); await frame();
+        return cells;
+      })()`);
+    // (the cells are drawn only for the drag: their places are reckoned from the card's)
+    const to: [number, number] = [plot.x + 4 * at, plot.y + plot.h + 40 * at];
+    assert.equal(await ev(`document.querySelector('${card("plot")}').draggable`), false);
+    assert.equal(await dragFrom(`${card("plot")} .board-cell-inside`, to), 0);
+    assert.deepEqual((await of("plot")).at, [0, 0], `a drag from inside at ${at}`);
+    assert.equal(await dragFrom(`${card("plot")} .board-cell-band`, to), 96);
+    await page.settle();
+    assert.notDeepEqual((await of("plot")).at, [0, 0], `a drag from the band at ${at}`);
+  }
+});
+
+test("bare, a live card: its keys inside are its own, and a finger held on it drags it", options, async () => {
+  await open(1, "&bare&live");
+  await ev(`document.querySelector(".try-keys button").click()`);
+  await page.until(`!!document.querySelector(".board-cell-band")`);
+  await page.settle();
+  const plot = () => rect(`.board-cell[data-card="plot"]`);
+  // room to move: the four cards fill the page
+  const grip = await rect(`.board-cell[data-card="plot"] .board-cell-grip`);
+  await mouse("mouseMoved", grip.x + grip.w / 2, grip.y + grip.h / 2);
+  await mouse("mousePressed", grip.x + grip.w / 2, grip.y + grip.h / 2, 1);
+  await page.until(`document.querySelectorAll(".board-slot").length === 96`);
+  const to = await cell(3, 2);
+  await mouse("mouseMoved", ...to, 1);
+  await mouse("mouseReleased", ...to);
+  await page.settle();
+  assert.deepEqual((await of("plot")).span, [4, 3]);
+  // a press inside: the focus is inside, and the arrows leave the card where it is
+  let p = await plot();
+  await mouse("mouseMoved", p.x + p.w / 2, p.y + p.h / 2);
+  await mouse("mousePressed", p.x + p.w / 2, p.y + p.h / 2, 1);
+  await mouse("mouseReleased", p.x + p.w / 2, p.y + p.h / 2);
+  assert.ok(await ev(`!!document.activeElement.closest('.board-cell[data-card="plot"] .board-cell-inside')`));
+  await page.key("ArrowRight");
+  await page.settle();
+  assert.deepEqual((await of("plot")).at, [0, 0]);
+  await ev(`document.querySelector('.board-cell[data-card="plot"]').focus()`);
+  await page.key("ArrowRight");
+  await page.settle();
+  assert.deepEqual((await of("plot")).at, [1, 0]);
+
+  await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  try {
+    const touch = (type: string, x?: number, y?: number) =>
+      page.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+    const hold = () => new Promise((done) => setTimeout(done, 450));
+    const drag = async (wait: boolean) => {
+      p = await plot();
+      await touch("touchStart", p.x + p.w / 2, p.y + p.h / 2);
+      if (wait) await hold();
+      for (let i = 1; i <= 8; i++) await touch("touchMove", p.x + p.w / 2, p.y + p.h / 2 + i * 40);
+      await touch("touchEnd");
+      await page.settle();
+    };
+    // a swipe is not a drag; a finger that held first is
+    await drag(false);
+    assert.deepEqual((await of("plot")).at, [1, 0]);
+    await drag(true);
+    assert.equal((await of("plot")).at[1] > 0, true, "the held finger moved it down");
+    assert.equal(await ev(`document.querySelectorAll(".board-slot").length`), 0);
+  } finally {
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  }
+});
 
 test(
   "nothing goes below the last row, and a change that would leave a card without room is not taken",
