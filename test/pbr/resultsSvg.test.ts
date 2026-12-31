@@ -54,6 +54,64 @@ test("resultsSvg: a compared run dashed; x–y and fft", async () => {
   golden("motor-fft.svg", await resultsSvg(a, { view: { mode: "fft", signals: ["motor.i"] } }));
 });
 
+test("figureSvg: open axes, as a live plot: no frame, the lines across alone, marks at the numbers", () => {
+  const fig = {
+    x: { label: "t", range: [0, 2] as [number, number] },
+    axes: [{ unit: "", side: "left" as const, lane: 0, range: [-80, 180] as [number, number] }],
+    series: [{ x: [0, 2], y: [180, 0], axis: 0, slot: 0, dash: [] }],
+    legend: [],
+  };
+  const lines = (svg: string) =>
+    [...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)" stroke="([^"]+)"/g)].map(
+      ([, x1, y1, x2, y2, stroke]) => ({ w: Math.abs(+x2 - +x1), h: Math.abs(+y2 - +y1), stroke }),
+    );
+  const framed = figureSvg(fig);
+  assert.match(framed, /<rect x=/, "a frame by default");
+  assert.ok(
+    lines(framed).some((l) => !l.w),
+    "lines up by default",
+  );
+  const across = figureSvg({ ...fig, frame: false, grid: "y" });
+  assert.doesNotMatch(across, /<rect x="[\d.]+" y="[\d.]+"[^>]*fill="none"/);
+  assert.ok(lines(across).length && lines(across).every((l) => !l.h && l.w > 100), "the lines across alone");
+  const marked = figureSvg({ ...fig, frame: false, grid: false, ticks: 3 });
+  const marks = lines(marked);
+  assert.ok(
+    marks.every((l) => Math.max(l.w, l.h) === 3 && l.stroke === SVG_INKS.light.strong),
+    "marks alone",
+  );
+  assert.ok(marks.some((l) => l.w === 3) && marks.some((l) => l.h === 3), "on both axes");
+  // where the plot begins: the clip's left edge, nearer the picture's with open axes
+  const left = (svg: string) => Number(/<clipPath id="lane0"><rect x="([\d.]+)"/.exec(svg)![1]);
+  assert.ok(left(across) < left(framed));
+  const unit = { ...fig, axes: [{ ...fig.axes[0], unit: "deg" }] };
+  assert.match(figureSvg(unit), /transform="rotate\(-90[^>]*>deg</, "a unit beside its axis");
+  assert.match(
+    figureSvg({ ...unit, frame: false }),
+    /<text x="[\d.]+" y="12" text-anchor="end"[^>]*>deg</,
+    "over its numbers",
+  );
+  // Plot2D's own numbers and lines, asked for
+  const live = figureSvg({ ...fig, frame: false, grid: false, ticks: 5, text: 11, stroke: 2, count: 8 });
+  assert.match(live, /font-size="11"/);
+  assert.match(live, /stroke-width="2" stroke-linejoin/);
+  assert.match(live, />-50</, "a number every 50");
+  const under = (svg: string) => Number(/y="([\d.]+)" text-anchor="middle"/.exec(svg)![1]);
+  assert.equal(under(live), under(figureSvg(fig)) + 4, "the x axis' words clear its marks");
+  // two units share the plot: the numbers in their lines' colours in a frame, muted with open axes
+  const two = {
+    ...fig,
+    axes: [
+      { ...fig.axes[0], unit: "deg" },
+      { unit: "V", side: "right" as const, lane: 0, range: [-1, 1] as [number, number] },
+    ],
+    series: [fig.series[0]!, { x: [0, 2], y: [0, 1], axis: 1, slot: 1, dash: [] }],
+  };
+  const inks = (svg: string) => [...svg.matchAll(/fill="([^"]+)">(?:deg|V)</g)].map((m) => m[1]);
+  assert.deepEqual(inks(figureSvg(two)), [SVG_INKS.light.series[0], SVG_INKS.light.series[1]]);
+  assert.deepEqual(inks(figureSvg({ ...two, frame: false })), [SVG_INKS.light.muted, SVG_INKS.light.muted]);
+});
+
 test("drawnFigure: two signals in one colour each have their name", async () => {
   const run = await motorStep();
   const view = viewFrom({ signals: ["motor.w", "motor.i"] }, run);
