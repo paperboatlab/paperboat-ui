@@ -12,7 +12,15 @@ import {
 } from "./arrangeLayout.ts";
 import { placeApart } from "./graphLayout.ts";
 import { PLATE_BORDER, portOffset } from "./ports.ts";
-import { routeWires, scoreWireRoutes, type Obstacle, type Point, type RouteInput, type Side } from "./wireRouting.ts";
+import {
+  routeWires,
+  scoreWireRoutes,
+  type Obstacle,
+  type Point,
+  type RouteInput,
+  type Side,
+  type WireRoute,
+} from "./wireRouting.ts";
 
 /** A port as drawn: its side, and where its wire ends, from the block's top left. */
 export type ArrangePort = { id: string; dir: "in" | "out"; side: Side; x: number; y: number };
@@ -47,6 +55,11 @@ export type ArrangeBlock = {
   step?: boolean;
   /** A subsystem's own In (the first column) or Out (the last). */
   pin?: "first" | "last";
+  /**
+   * A note: text that stands by the flow, with no port and no part in its layout. Arrange keeps it on its side of the
+   * flow, beside the block it stood by, at the room blocks have among themselves.
+   */
+  note?: boolean;
 };
 
 export type ArrangeWire = {
@@ -115,6 +128,218 @@ type Link = { from: string; fromPort: string; to: string; toPort: string };
 const MIRROR: Record<Side, Side> = { left: "right", right: "left", top: "top", bottom: "bottom" };
 const snap = (v: number) => Math.round(v / 8) * 8;
 
+/** Whether two boxes stand on one another, or a wire's piece runs through one. */
+const stacked = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
+/** How far apart two boxes stand: 0 where they touch or stand on one another. */
+const distance = (a: Rect, b: Rect) =>
+  Math.hypot(
+    Math.max(0, b.x - (a.x + a.width), a.x - (b.x + b.width)),
+    Math.max(0, b.y - (a.y + a.height), a.y - (b.y + b.height)),
+  );
+/** Every wire's straight pieces, each as the thin box it is. */
+const pieces = (routes: Iterable<WireRoute>): Rect[] =>
+  [...routes].flatMap((r) =>
+    r.points.slice(1).map((p, i) => {
+      const q = r.points[i];
+      return {
+        x: Math.min(q[0], p[0]),
+        y: Math.min(q[1], p[1]),
+        width: Math.abs(q[0] - p[0]),
+        height: Math.abs(q[1] - p[1]),
+      };
+    }),
+  );
+
+/** Whether a note at `x`, `y` would stand nearer to something than blocks stand to each other. */
+const tooNear = (n: ArrangeBlock, x: number, y: number, keep: readonly Rect[], gaps: LayoutGaps) =>
+  keep.some(
+    (k) =>
+      x < k.x + k.width + gaps.columnGap &&
+      k.x < x + n.width + gaps.columnGap &&
+      y < k.y + k.height + gaps.rowGap &&
+      k.y < y + n.height + gaps.rowGap,
+  );
+
+/**
+ * The free place nearest to `x`, `y` for a note: tried up, left, right and down, a step further out each time.
+ * shortcut: only along those four directions, so a free place round a corner is not found; upgrade when one is needed.
+ */
+function nearestFree(n: ArrangeBlock, x: number, y: number, keep: readonly Rect[], gaps: LayoutGaps) {
+  const far = Math.max(
+    0,
+    ...keep.flatMap((k) => [
+      k.x + k.width + gaps.columnGap - x,
+      x + n.width + gaps.columnGap - k.x,
+      k.y + k.height + gaps.rowGap - y,
+      y + n.height + gaps.rowGap - k.y,
+    ]),
+  );
+  for (let r = 0; r <= far + 8; r += 8)
+    for (const [dx, dy] of [
+      [0, -1],
+      [-1, 0],
+      [1, 0],
+      [0, 1],
+    ] as const)
+      if (!tooNear(n, x + dx * r, y + dy * r, keep, gaps)) return { x: x + dx * r, y: y + dy * r };
+  return { x, y };
+}
+
+/** A block a note can stand by: where it stood and where it is now. */
+type Beside = { id: string; was: Rect; is: Rect };
+type Spot = { x: number; y: number };
+/** How far a note stands from a block on each of the four sides: under 0 where it stands on that side's far side. */
+const sidesOf = (n: Rect, a: Rect) => ({
+  up: a.y - (n.y + n.height),
+  down: n.y - (a.y + a.height),
+  left: a.x - (n.x + n.width),
+  right: n.x - (a.x + a.width),
+});
+
+type NoteSide = keyof ReturnType<typeof sidesOf>;
+
+/**
+ * The block a note stood by and the side it stood on. Outside the box of the level's blocks as drawn: the side it
+ * stands out on, and the nearest block it stood over (up, down) or beside (left, right) on that side. Inside that
+ * box: the block nearest to it, and the widest of the four sides of that block.
+ */
+function beside(
+  n: ArrangeBlock,
+  anchors: readonly Beside[],
+): { near: Beside; side: NoteSide; outside: boolean } | undefined {
+  const nearest = anchors.reduce<Beside | undefined>(
+    (best, a) => (!best || distance(n, a.was) < distance(n, best.was) ? a : best),
+    undefined,
+  );
+  if (!nearest) return undefined;
+  const [left, top] = [Math.min(...anchors.map((a) => a.was.x)), Math.min(...anchors.map((a) => a.was.y))];
+  const [right, bottom] = [
+    Math.max(...anchors.map((a) => a.was.x + a.was.width)),
+    Math.max(...anchors.map((a) => a.was.y + a.was.height)),
+  ];
+  const [cx, cy] = [n.x + n.width / 2, n.y + n.height / 2];
+  // past a corner of that box it is out on the side it stands clearer of
+  const clear = sidesOf(n, { x: left, y: top, width: right - left, height: bottom - top });
+  const past = { up: cy < top, down: cy > bottom, left: cx < left, right: cx > right };
+  const [out] = (Object.keys(past) as NoteSide[]).filter((side) => past[side]).sort((a, b) => clear[b] - clear[a]);
+  if (!out) {
+    const gaps = sidesOf(n, nearest.was);
+    const side = (Object.keys(gaps) as NoteSide[]).reduce((a, b) => (gaps[b] > gaps[a] ? b : a));
+    return { near: nearest, side, outside: false };
+  }
+  const upright = out === "up" || out === "down";
+  const onSide = anchors.filter(
+    (a) =>
+      sidesOf(n, a.was)[out] >= 0 &&
+      (upright
+        ? a.was.x < n.x + n.width && n.x < a.was.x + a.was.width
+        : a.was.y < n.y + n.height && n.y < a.was.y + a.was.height),
+  );
+  const near =
+    onSide.reduce<Beside | undefined>(
+      (best, a) => (!best || distance(n, a.was) < distance(n, best.was) ? a : best),
+      undefined,
+    ) ?? nearest;
+  return { near, side: out, outside: true };
+}
+
+/**
+ * The note on `side` of the block it stood by, at the room blocks have among themselves, its place along that side kept
+ * (`from`). Then further out past whatever is there: `outside` past every block and wire over or beside it (all of
+ * them where there is none), so that it stays outside the flow; else only past what is in its way, as past other notes.
+ * `walked`: how much further out.
+ */
+function atSide(
+  n: ArrangeBlock,
+  from: Spot,
+  near: Rect,
+  side: NoteSide,
+  outside: boolean,
+  keep: readonly Rect[],
+  notes: readonly Rect[],
+  gaps: LayoutGaps,
+): { spot: Spot; walked: number } {
+  let { x, y } = from;
+  if (side === "up") y = near.y - gaps.rowGap - n.height;
+  else if (side === "down") y = near.y + near.height + gaps.rowGap;
+  else if (side === "left") x = near.x - gaps.columnGap - n.width;
+  else x = near.x + near.width + gaps.columnGap;
+  const [x0, y0] = [x, y];
+  const upright = side === "up" || side === "down";
+  for (;;) {
+    const overOrBeside = keep.filter((k) =>
+      upright
+        ? k.x < x + n.width + gaps.columnGap && x < k.x + k.width + gaps.columnGap
+        : k.y < y + n.height + gaps.rowGap && y < k.y + k.height + gaps.rowGap,
+    );
+    const past = [
+      ...(!outside ? keep.filter((k) => tooNear(n, x, y, [k], gaps)) : overOrBeside.length ? overOrBeside : keep),
+      ...notes.filter((k) => tooNear(n, x, y, [k], gaps)),
+    ];
+    const [wasX, wasY] = [x, y];
+    if (side === "up") y = Math.min(y, ...past.map((k) => k.y - gaps.rowGap - n.height));
+    else if (side === "down") y = Math.max(y, ...past.map((k) => k.y + k.height + gaps.rowGap));
+    else if (side === "left") x = Math.min(x, ...past.map((k) => k.x - gaps.columnGap - n.width));
+    else x = Math.max(x, ...past.map((k) => k.x + k.width + gaps.columnGap));
+    if (x === wasX && y === wasY) return { spot: { x, y }, walked: Math.abs(x - x0) + Math.abs(y - y0) };
+  }
+}
+
+/** The sides of a block, `side` first and then the one across from it. */
+const sidesFrom: Record<NoteSide, NoteSide[]> = {
+  up: ["up", "down", "left", "right"],
+  down: ["down", "up", "left", "right"],
+  left: ["left", "right", "up", "down"],
+  right: ["right", "left", "up", "down"],
+};
+
+/**
+ * Where the notes of one level go: each beside the block it stood by, on the side it stood on, as far from blocks and
+ * wires as blocks are from each other, the one nearest to its block first. One that lay on a block or a wire, or that
+ * has no block to stand by, goes to the nearest free place, after the others. `anchors`: the level's blocks, as they
+ * stood and as they are now; `keep`: everything a note keeps clear of; `origin`: where the level's own 0, 0 stood, for
+ * a level with no block.
+ */
+function placeNotes(
+  notes: readonly ArrangeBlock[],
+  anchors: readonly Beside[],
+  keep: readonly Rect[],
+  gaps: LayoutGaps,
+  over: ReadonlySet<string>,
+  origin: Point = [0, 0],
+): Map<string, Spot> {
+  const out = new Map<string, Spot>();
+  const placed: Rect[] = [];
+  const list = notes.map((n) => {
+    const by = beside(n, anchors);
+    return { n, by, free: !by || over.has(n.id), far: by ? distance(n, by.near.was) : 0 };
+  });
+  list.sort(
+    (a, b) =>
+      Number(a.free) - Number(b.free) ||
+      a.far - b.far ||
+      a.n.y - b.n.y ||
+      a.n.x - b.n.x ||
+      (a.n.id < b.n.id ? -1 : a.n.id > b.n.id ? 1 : 0),
+  );
+  for (const { n, by, free } of list) {
+    const from = by
+      ? { x: by.near.is.x + n.x - by.near.was.x, y: by.near.is.y + n.y - by.near.was.y }
+      : { x: n.x - origin[0], y: n.y - origin[1] };
+    // one that stood outside the flow stays on that side of it; inside it, its block's side with the least to give way
+    const spot =
+      !by || free
+        ? nearestFree(n, from.x, from.y, [...keep, ...placed], gaps)
+        : (by.outside ? [by.side] : sidesFrom[by.side])
+            .map((side) => atSide(n, from, by.near.is, side, by.outside, keep, placed, gaps))
+            .reduce((best, other) => (other.walked < best.walked ? other : best)).spot;
+    out.set(n.id, spot);
+    placed.push({ ...spot, width: n.width, height: n.height });
+  }
+  return out;
+}
+
 /** The block as the app would draw it facing `turned`, with the ports of `moved` on top or bottom. */
 function drawn(b: ArrangeBlock, turned: boolean, moved?: Record<string, Upright>) {
   const plateWidth = b.plate?.width ?? b.width;
@@ -182,8 +407,14 @@ function layoutBlock(b: ArrangeBlock, allowed: boolean, fixed: Record<string, Up
   return block;
 }
 
-/** One level: each graph laid out by itself and kept among the others as they stood. */
-function layoutLevel(members: LayoutBlock[], links: Link[], gaps: LayoutGaps): Map<string, Placing> {
+/** One level: each graph laid out by itself and kept among the others as they stood, with room for its `notes`. */
+function layoutLevel(
+  members: LayoutBlock[],
+  links: Link[],
+  gaps: LayoutGaps,
+  notes: readonly ArrangeBlock[],
+  over: ReadonlySet<string>,
+): Map<string, Placing> {
   const own = links.filter((l) => l.from !== l.to);
   const one = (blocks: LayoutBlock[]) => {
     const ids = new Set(blocks.map((b) => b.id));
@@ -196,8 +427,11 @@ function layoutLevel(members: LayoutBlock[], links: Link[], gaps: LayoutGaps): M
   if (members.some((b) => b.pin)) return one(members);
   const byId = new Map(members.map((b) => [b.id, b]));
   const placed = new Map<string, Placing>();
+  const boxOf = (b: LayoutBlock) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
+  const anchors = members.map((b) => ({ id: b.id, was: boxOf(b), is: boxOf(b) }));
+  const by = new Map(notes.map((n) => [n.id, beside(n, anchors)?.near.id]));
   const apart = placeApart(
-    members.map((b) => ({ id: b.id, x: b.x, y: b.y, width: b.w, height: b.h })),
+    members.map((b) => ({ id: b.id, ...boxOf(b) })),
     own.map((l) => ({ source: l.from, target: l.to })),
     (graph) => {
       const at = one(graph.map((b) => byId.get(b.id)!));
@@ -206,15 +440,28 @@ function layoutLevel(members: LayoutBlock[], links: Link[], gaps: LayoutGaps): M
     },
     gaps.columnGap,
     gaps.rowGap,
+    (graph, at) => {
+      const blocks = graph.map((b) => ({ id: b.id, was: boxOf(byId.get(b.id)!), is: { ...b, ...at.get(b.id)! } }));
+      const here = notes.filter((n) => graph.some((b) => b.id === by.get(n.id)));
+      const boxes = blocks.map((b) => b.is);
+      const spots = placeNotes(here, blocks, boxes, gaps, over);
+      return here.map((n) => ({ id: n.id, width: n.width, height: n.height, ...spots.get(n.id)! }));
+    },
   );
   if (!apart) return one(members);
   return new Map([...apart].map(([id, at]) => [id, { turned: false, ...placed.get(id), ...at }]));
 }
 
-/** The drawing arranged, the ports of the blocks in `allowed` free to move. */
-function place(drawing: ArrangeDrawing, allowed: ReadonlySet<string>, metrics: Metrics): Placement {
+/** The drawing arranged, the ports of the blocks in `allowed` free to move. `over`: the notes that lay on something. */
+function place(
+  drawing: ArrangeDrawing,
+  allowed: ReadonlySet<string>,
+  metrics: Metrics,
+  over: ReadonlySet<string>,
+): Placement {
   const { blocks, wires } = drawing;
   const frames = drawing.frames ?? [];
+  const notes = new Set(blocks.filter((b) => b.note).map((b) => b.id));
   const byId = new Map(blocks.map((b) => [b.id, b]));
   const frameById = new Map(frames.map((f) => [f.id, f]));
   const holder = new Map<string, string>();
@@ -225,11 +472,15 @@ function place(drawing: ArrangeDrawing, allowed: ReadonlySet<string>, metrics: M
     to: w.target,
     toPort: w.targetHandle,
   }));
+  /** The notes that stand on the canvas itself, in no frame. */
+  const notesAtTop = blocks.filter((b) => notes.has(b.id) && !holder.has(b.id));
   // what runs back and which ports move, seen on the flow as a whole, frames aside
   const whole = layoutLevel(
-    blocks.map((b) => layoutBlock(b, allowed.has(b.id), undefined)),
+    blocks.filter((b) => !notes.has(b.id)).map((b) => layoutBlock(b, allowed.has(b.id), undefined)),
     links,
     metrics,
+    notesAtTop,
+    over,
   );
   const facing = (b: ArrangeBlock, turned: boolean) => (b.turns ? turned : !!b.turned);
 
@@ -275,15 +526,53 @@ function place(drawing: ArrangeDrawing, allowed: ReadonlySet<string>, metrics: M
   };
 
   for (const f of [...frames].sort((a, b) => depth(b.id) - depth(a.id))) {
-    const members = f.nodes.map(member).filter((m): m is LayoutBlock => !!m);
-    if (!members.length) continue;
+    const members = f.nodes.map(member).filter((m): m is LayoutBlock => !!m && !notes.has(m.id));
+    const notesHere = f.nodes.flatMap((id) => (notes.has(id) ? [byId.get(id)!] : []));
+    if (!members.length && !notesHere.length) continue;
     const all = new Set(within(f.id));
     for (const m of members) {
       const held = byId.has(m.id) ? [m.id] : within(m.id);
       m.leaves = links.some((l) => held.includes(l.from) && !all.has(l.to));
     }
-    const laid = layoutLevel(members, wiresAt(f.id), metrics);
+    const inner = wiresAt(f.id);
+    const laid = layoutLevel(members, inner, metrics, notesHere, over);
     const size = new Map(members.map((m) => [m.id, m]));
+    // the frame's notes, beside its blocks and clear of its wires
+    if (notesHere.length) {
+      const box = (id: string) => {
+        const q = laid.get(id)!;
+        return { x: q.x, y: q.y, width: size.get(id)!.w, height: size.get(id)!.h };
+      };
+      const { routes } = routed(
+        {
+          blocks: members.flatMap((m) => (byId.has(m.id) ? [byId.get(m.id)!] : [])),
+          wires: inner
+            .filter((l) => byId.has(l.from) && byId.has(l.to))
+            .map((l) => ({ source: l.from, sourceHandle: l.fromPort, target: l.to, targetHandle: l.toPort })),
+        },
+        {
+          blocks: new Map(
+            [...laid].map(([id, q]) => [
+              id,
+              { ...q, turned: byId.has(id) ? facing(byId.get(id)!, q.turned) : q.turned },
+            ]),
+          ),
+          frames: new Map(),
+        },
+      );
+      for (const [id, q] of placeNotes(
+        notesHere,
+        members.map((m) => ({ id: m.id, was: { x: m.x, y: m.y, width: m.w, height: m.h }, is: box(m.id) })),
+        [...members.map((m) => box(m.id)), ...pieces(routes.values())],
+        metrics,
+        over,
+        [f.x + metrics.framePad, f.y + metrics.framePad + metrics.frameHead],
+      )) {
+        const n = byId.get(id)!;
+        laid.set(id, { ...q, turned: false });
+        size.set(id, { id, x: q.x, y: q.y, w: n.width, h: n.height, ports: [] });
+      }
+    }
     let [left, top, span] = [Infinity, Infinity, -Infinity];
     for (const [id, q] of laid) {
       left = Math.min(left, q.x);
@@ -322,10 +611,10 @@ function place(drawing: ArrangeDrawing, allowed: ReadonlySet<string>, metrics: M
   }
 
   const top: LayoutBlock[] = [
-    ...blocks.filter((b) => !holder.has(b.id)).map((b) => b.id),
+    ...blocks.filter((b) => !holder.has(b.id) && !notes.has(b.id)).map((b) => b.id),
     ...frames.filter((f) => !holder.has(f.id) && inside.has(f.id)).map((f) => f.id),
   ].map((id) => member(id)!);
-  const at = inside.size ? layoutLevel(top, wiresAt(undefined), metrics) : whole;
+  const at = inside.size ? layoutLevel(top, wiresAt(undefined), metrics, notesAtTop, over) : whole;
 
   // the middle of the drawing stays where it was
   const middle = (rects: Rect[]) => {
@@ -363,6 +652,18 @@ function place(drawing: ArrangeDrawing, allowed: ReadonlySet<string>, metrics: M
     for (const [child, c] of frame.at) settle(child, c, q.x + ox, q.y + oy);
   };
   for (const m of top) settle(m.id, at.get(m.id)!, dx, dy);
+  // the notes on the canvas, beside the blocks of the whole drawing and clear of its wires
+  if (notesAtTop.length) {
+    const { obstacles, routes } = routed(drawing, out, notes);
+    for (const [id, q] of placeNotes(
+      notesAtTop,
+      blocks.filter((b) => !notes.has(b.id)).map((b) => ({ id: b.id, was: b, is: { ...b, ...out.blocks.get(b.id)! } })),
+      [...obstacles, ...out.frames.values(), ...pieces(routes.values())],
+      metrics,
+      over,
+    ))
+      out.blocks.set(id, { x: q.x, y: q.y, turned: false });
+  }
   return out;
 }
 
@@ -394,12 +695,13 @@ export type ArrangeScore = {
 /** What is wrong with a drawing, counted on its wires as the canvas routes them. */
 export const arrangeScore = (drawing: ArrangeDrawing): ArrangeScore => judge(drawing);
 
-/** The blocks as boxes and the ports where they are, in the drawing or in an arrangement of it. */
-function stand(drawing: ArrangeDrawing, placement?: Placement) {
+/** The blocks as boxes and the ports where they are, in the drawing or in an arrangement of it, `skip` left out. */
+function stand(drawing: ArrangeDrawing, placement?: Placement, skip?: ReadonlySet<string>) {
   const ports = new Map<string, { x: number; y: number; side: Side }>();
   const obstacles: Obstacle[] = [];
   const middle = new Map<string, number>();
   for (const b of drawing.blocks) {
+    if (skip?.has(b.id)) continue;
     const q = placement?.blocks.get(b.id);
     const as = q ? drawn(b, q.turned, q.moved) : { height: b.height, ports: b.ports };
     const [x, y] = [q?.x ?? b.x, q?.y ?? b.y];
@@ -408,6 +710,34 @@ function stand(drawing: ArrangeDrawing, placement?: Placement) {
     for (const p of as.ports) ports.set(`${b.id} ${p.dir} ${p.id}`, { x: x + p.x, y: y + p.y, side: p.side });
   }
   return { ports, obstacles, middle };
+}
+
+/** The drawing, or an arrangement of it, as the canvas routes it: each wire's input and route, and what is in the way. */
+function routed(drawing: ArrangeDrawing, placement?: Placement, skip?: ReadonlySet<string>) {
+  const { ports, obstacles, middle } = stand(drawing, placement, skip);
+  const inputs: RouteInput[] = drawing.wires.flatMap((w, i) => {
+    const a = ports.get(`${w.source} out ${w.sourceHandle}`);
+    const b = ports.get(`${w.target} in ${w.targetHandle}`);
+    if (!a || !b) return [];
+    return [
+      {
+        id: String(i),
+        source: w.source,
+        sourceHandle: w.sourceHandle,
+        target: w.target,
+        targetHandle: w.targetHandle,
+        sx: a.x,
+        sy: a.y,
+        tx: b.x,
+        ty: b.y,
+        sourcePosition: a.side,
+        targetPosition: b.side,
+        ...(w.step !== undefined && { step: w.step }),
+        ...(!placement && w.bends && { bends: w.bends }),
+      },
+    ];
+  });
+  return { inputs, routes: routeWires(inputs, obstacles), obstacles, middle };
 }
 
 /** How many wires would cross if each ran straight from port to port: what routing them would take, roughly. */
@@ -440,36 +770,11 @@ function chords(drawing: ArrangeDrawing, placement?: Placement): number {
 
 /** The drawing, or an arrangement of it, routed as the canvas routes it and counted. */
 function judge(drawing: ArrangeDrawing, placement?: Placement): ArrangeScore {
-  const { ports, obstacles, middle } = stand(drawing, placement);
-  const inputs: RouteInput[] = drawing.wires.flatMap((w, i) => {
-    const a = ports.get(`${w.source} out ${w.sourceHandle}`);
-    const b = ports.get(`${w.target} in ${w.targetHandle}`);
-    if (!a || !b) return [];
-    return [
-      {
-        id: String(i),
-        source: w.source,
-        sourceHandle: w.sourceHandle,
-        target: w.target,
-        targetHandle: w.targetHandle,
-        sx: a.x,
-        sy: a.y,
-        tx: b.x,
-        ty: b.y,
-        sourcePosition: a.side,
-        targetPosition: b.side,
-        ...(w.step !== undefined && { step: w.step }),
-        ...(!placement && w.bends && { bends: w.bends }),
-      },
-    ];
-  });
-  const routes = routeWires(inputs, obstacles);
+  const { inputs, routes, obstacles, middle } = routed(drawing, placement);
   let overlaps = 0;
   for (let i = 0; i < obstacles.length; i++)
     for (let j = i + 1; j < obstacles.length; j++) {
-      const [a, b] = [obstacles[i], obstacles[j]];
-      if (a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1)
-        overlaps++;
+      if (stacked(obstacles[i], obstacles[j])) overlaps++;
     }
   let bends = 0;
   let level = 0;
@@ -519,17 +824,30 @@ const same = (a: Placement, b: Placement) =>
 export function arrangeFlow(drawing: ArrangeDrawing, metrics: ArrangeMetrics = {}): Arranged | null {
   const m: Metrics = { ...METRICS, ...metrics };
   const size = drawing.blocks.length + drawing.wires.length;
+  const notes = new Set(drawing.blocks.filter((b) => b.note).map((b) => b.id));
+  // the wires as the canvas routes them with no note in the way: one that runs through a note is a wire it lay on
+  // shortcut: in a flow of more than 300 blocks and wires no wire is routed to see that; upgrade when a note in such a
+  // flow is to move off a wire
+  const under = notes.size && size <= LARGE ? pieces(routed(drawing, undefined, notes).routes.values()) : [];
+  const over = new Set(
+    drawing.blocks
+      .filter(
+        (b) =>
+          b.note && (under.some((k) => stacked(b, k)) || drawing.blocks.some((o) => o.id !== b.id && stacked(b, o))),
+      )
+      .map((b) => b.id),
+  );
   let movers = drawing.blocks.filter((b) => b.plate && b.movable?.length).map((b) => b.id);
   if (movers.length * size > TRIED) movers = [];
   const allowed = new Set<string>();
-  const first = place(drawing, allowed, m);
+  const first = place(drawing, allowed, m, over);
   let best = { placement: first, score: judge(drawing, first) };
   // again until none more is taken, so that a second press finds nothing left to move
   for (let more = true; more; ) {
     more = false;
     for (const id of movers) {
       if (allowed.has(id)) continue;
-      const placement = place(drawing, new Set([...allowed, id]), m);
+      const placement = place(drawing, new Set([...allowed, id]), m, over);
       if (same(placement, best.placement)) continue;
       const score = judge(drawing, placement);
       if (!gains(score, best.score)) continue;

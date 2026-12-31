@@ -66,6 +66,16 @@ const block = (
 ) => plate(id, at, { ...(inputs.length && { left: inputs }), ...(outputs.length && { right: outputs }) }, inputs, more);
 const sum = (id: string, at: [number, number], inputs: string[]) =>
   block(id, at, inputs, ["y"], { sum: true, movable: inputs });
+/** A note: text with no port, standing by the flow. */
+const note = (id: string, at: [number, number], width = 100, height = 40): ArrangeBlock => ({
+  id,
+  x: at[0],
+  y: at[1],
+  width,
+  height,
+  ports: [],
+  note: true,
+});
 
 const wires = (...list: string[]): ArrangeWire[] =>
   list.map((w) => {
@@ -104,6 +114,8 @@ function arranged(drawing: ArrangeDrawing): { answer: Arranged; after: ArrangeDr
 }
 const at = (drawing: ArrangeDrawing, id: string) => drawing.blocks.find((b) => b.id === id)!;
 const middle = (drawing: ArrangeDrawing, id: string) => at(drawing, id).y + at(drawing, id).plate!.height / 2;
+const on = (a: ArrangeBlock, b: ArrangeBlock) =>
+  a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
 
 /** A control loop with what it measures fed back, drawn by someone in no order. */
 const loop: ArrangeDrawing = {
@@ -188,7 +200,7 @@ test("a drawing that already stands well is left alone", () => {
   assert.equal(arrangeFlow(drawing), null);
 });
 
-test("graphs that share no wire keep their places, and a note stays by its block", () => {
+test("graphs that share no wire keep their places, and a block no wire touches stays by its block", () => {
   const drawing: ArrangeDrawing = {
     blocks: [
       block("a", [0, 0], [], ["y"]),
@@ -205,6 +217,157 @@ test("graphs that share no wire keep their places, and a note stays by its block
   const note = after.blocks.find((n) => n.id === "note")!;
   const [dx, dy] = [note.x - at(after, "c").x, note.y - at(after, "c").y];
   assert.deepEqual([dx, dy], [0, 90], "where it stood beside its block");
+});
+
+test("a note keeps its side of the flow, at the room of the blocks among themselves", () => {
+  // drawn in no order, each note ten pixels from its block
+  const drawing: ArrangeDrawing = {
+    blocks: [
+      block("a", [0, 0], [], ["y"]),
+      block("b", [200, 300], ["u"], ["y"]),
+      block("c", [400, 120], ["in"], []),
+      note("up", [0, -50]),
+      note("left", [-110, 0]),
+      note("right", [474, 140]),
+      note("down", [400, 207]),
+    ],
+    wires: wires("a.y>b.u", "b.y>c.in"),
+  };
+  const { after } = arranged(drawing);
+  const [a, c] = [at(after, "a"), at(after, "c")];
+  const [up, down, left, right] = (["up", "down", "left", "right"] as const).map((id) => at(after, id));
+  assert.equal(up.y + up.height, a.y - 32, "above: a row gap over the first block");
+  assert.equal(down.y, c.y + c.height + 32, "below: a row gap under the last block");
+  assert.equal(left.x + left.width, a.x - 64, "left: a column gap from the first block");
+  assert.equal(right.x, c.x + c.width + 64, "right: a column gap from the last block");
+});
+
+test("a wide note over the first block of a loop stays over the flow", () => {
+  // the Arduino Blink example: a loop with its way back, and a note as wide as two blocks
+  const drawing: ArrangeDrawing = {
+    blocks: [
+      note("note", [0, -240], 226, 222),
+      block("speed", [0, 0], [], ["y"]),
+      block("turns", [128, 8], ["u", "reset"], ["y"]),
+      block("full", [140, 110], ["u"], ["y"]),
+      block("half", [280, 8], ["u"], ["y"]),
+      block("led", [430, 8], ["u"], []),
+      block("light", [430, 110], ["in"], []),
+      block("rate", [140, 200], ["in"], []),
+    ],
+    wires: wires(
+      "speed.y>turns.u",
+      "speed.y>rate.in",
+      "turns.y>full.u",
+      "full.y>turns.reset",
+      "turns.y>half.u",
+      "half.y>led.u",
+      "half.y>light.in",
+    ),
+  };
+  const { after } = arranged(drawing);
+  const n = at(after, "note");
+  const top = Math.min(...after.blocks.filter((b) => b.id !== "note").map((b) => b.y));
+  assert.equal(n.y + n.height, top - 32, "a row gap over the topmost block");
+  assert.equal(n.x, at(after, "speed").x, "still over the block it stood over");
+});
+
+test("a note that lay on a block, or on a wire, goes to the nearest free place", () => {
+  const onBlock: ArrangeDrawing = {
+    blocks: [block("a", [0, 0], [], ["y"]), block("b", [200, 300], ["u"], []), note("note", [20, 10])],
+    wires: wires("a.y>b.u"),
+  };
+  const laid = arranged(onBlock).after;
+  const n = at(laid, "note");
+  assert.ok(
+    laid.blocks.every((b) => b.id === "note" || !on(n, b)),
+    "on no block",
+  );
+  assert.ok(Math.hypot(n.x - 20, n.y - 10) <= 200, "as near to where it lay as it can be");
+
+  // in the way of the wire that leaves the first block
+  const onWire: ArrangeDrawing = {
+    blocks: [block("a", [0, 0], [], ["y"]), block("b", [200, 300], ["u"], []), note("note", [70, 20])],
+    wires: wires("a.y>b.u"),
+  };
+  const { after } = arranged(onWire);
+  const [w, line] = [at(after, "note"), middle(after, "a")];
+  assert.ok(w.y + w.height <= line - 32 || w.y >= line + 32, "a row gap from the wire");
+  assert.ok(arrangeScore(after).bends < arrangeScore(onWire).bends, "and the wire runs as it would without it");
+});
+
+test("notes one over another keep their order, and one drawn far off comes beside the flow", () => {
+  const drawing: ArrangeDrawing = {
+    blocks: [
+      note("title", [0, -400]),
+      note("line", [0, -90]),
+      block("a", [0, 0], [], ["y"]),
+      block("b", [200, 300], ["u"], []),
+      note("foot", [0, 700]),
+    ],
+    wires: wires("a.y>b.u"),
+  };
+  const { after } = arranged(drawing);
+  const [a, title, line, foot] = ["a", "title", "line", "foot"].map((id) => at(after, id));
+  assert.equal(line.y + line.height, a.y - 32, "a row gap over the flow");
+  assert.equal(title.y + title.height, line.y - 32, "the title over the line under it");
+  assert.equal(foot.y, a.y + a.height + 32);
+});
+
+test("notes over graphs that share no wire stay each over its own", () => {
+  const drawing: ArrangeDrawing = {
+    blocks: [
+      note("first", [0, -80]),
+      block("a", [0, 0], [], ["y"]),
+      block("b", [200, 40], ["u"], []),
+      note("second", [0, 200]),
+      block("c", [0, 280], [], ["y"]),
+      block("d", [200, 320], ["u"], []),
+    ],
+    wires: wires("a.y>b.u", "c.y>d.u"),
+  };
+  const { after } = arranged(drawing);
+  const [a, c, first, second] = ["a", "c", "first", "second"].map((id) => at(after, id));
+  assert.equal(first.y + first.height, a.y - 32);
+  assert.equal(second.y + second.height, c.y - 32);
+  assert.ok(second.y >= a.y + a.height + 32, "with room between the two graphs");
+});
+
+test("a note inside the flow with no room on its side goes round to the other side of its block", () => {
+  // the loop arranged, its way back then dragged far down with a note just over it, and a block of the path too
+  const tidy = apply(loop, arrangeFlow(loop)!);
+  const drawing: ArrangeDrawing = {
+    ...tidy,
+    blocks: [
+      ...tidy.blocks.map((q) => (q.id === "sensor" ? { ...q, y: 500 } : q.id === "motor" ? { ...q, y: q.y + 80 } : q)),
+      note("why", [at(tidy, "sensor").x, 420]),
+    ],
+  };
+  const { after } = arranged(drawing);
+  const [n, sensor] = [at(after, "why"), at(after, "sensor")];
+  assert.equal(n.y, sensor.y + sensor.height + 32, "under the block it stood over, with no room left above it");
+});
+
+test("a note in a frame keeps its side of the frame's blocks, and the frame grows for it", () => {
+  const drawing: ArrangeDrawing = {
+    blocks: [
+      block("set", [0, 0], [], ["y"]),
+      block("p", [500, 200], ["u"], ["y"]),
+      block("q", [300, 60], ["u"], ["y"]),
+      note("why", [300, 147]),
+      block("scope", [40, 300], ["in"], []),
+    ],
+    wires: wires("set.y>q.u", "q.y>p.u", "p.y>scope.in"),
+    frames: [{ id: "f", nodes: ["p", "q", "why"], x: 280, y: 0, width: 320, height: 300, minWidth: 272 }],
+  };
+  const { answer, after } = arranged(drawing);
+  const frame = answer.frames.get("f")!;
+  const [n, q] = [at(after, "why"), at(after, "q")];
+  assert.equal(n.y, q.y + q.height + 32, "a row gap under the block it stood under");
+  assert.ok(
+    n.x >= frame.x + 24 && n.x + n.width <= frame.x + frame.width - 24 && n.y + n.height <= frame.y + frame.height - 24,
+    "inside the frame",
+  );
 });
 
 test("a frame is arranged inside first, holds its blocks under its head and keeps room for its name", () => {
