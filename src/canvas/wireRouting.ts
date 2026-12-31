@@ -829,6 +829,14 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
       list.forEach((w, i) => targetExitLaneMap.set(w.id, i));
     }
 
+    // A wire's own block is not in its way, but a name of it that is wider than the block is: a loop's run down stays
+    // past it, as it does past the names of the others.
+    const pastName = (id: string, [x, y]: Point, side: "left" | "right") => {
+      const name = obstacles.find((o) => o.id === `${id} name`);
+      if (!name || name.y + name.height <= y) return -Infinity;
+      return (side === "right" ? name.x + name.width - x : x - name.x) + PORT;
+    };
+
     for (const w of backWires) {
       const loopLane = loopLaneMap.get(w.id) ?? 0;
       const tLane = targetExitLaneMap.get(w.id) ?? 0;
@@ -837,10 +845,14 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
       const tree = treeOf.get(w.id);
       // out of its port and into the other, the run down takes half of a gap with no room for it
       const out = stubFrom([w.sx, w.sy], "right", w.source, [w.sy, Infinity], obstacles, backWireExitDistance(0));
-      const exitSource = tree ? channelFor(tree) - w.sx : out;
+      const named = pastName(w.source, [w.sx, w.sy], "right");
+      const exitSource = Math.max(tree ? channelFor(tree) - w.sx : out, named);
       const into = backWireExitDistance(tLane);
-      const exitTarget = stubFrom([w.tx, w.ty], "left", w.target, [w.ty, Infinity], obstacles, into);
-      stubs.set(w, [out, exitTarget]);
+      const exitTarget = Math.max(
+        stubFrom([w.tx, w.ty], "left", w.target, [w.ty, Infinity], obstacles, into),
+        pastName(w.target, [w.tx, w.ty], "left"),
+      );
+      stubs.set(w, [Math.max(out, named), exitTarget]);
 
       // Find obstacles whose horizontal bounds overlap [tx - exitTarget - 4, sx + exitSource + 4]
       const spanMin = w.tx - exitTarget - 4;
