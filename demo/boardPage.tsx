@@ -1,8 +1,8 @@
 // A Board on a page of a fixed shape (Board's `page`): 12 by 8 cells on 1280 by 720, scaled as a whole into its box, with
 // a canvas plot, a 3D part, a flow and a code cell on it. `npm run demo`, then serve demo/ and open boardPage.html (a
 // browser starts no worker for a page opened as a file). ?at= makes the box that share of the page's size (0.6, 1, 1.5;
-// without it the box is the window), ?theme=dark, ?bare (Arrange without its bar and size keys). window.tried says
-// what was done on it.
+// without it the box is the window), ?theme=dark, ?bare (Arrange without its bar and size keys), ?live (every card's
+// inside live, so a bare one is dragged by its edge). window.tried says what was done on it.
 import { completeFromList } from "@codemirror/autocomplete";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -20,7 +20,8 @@ import { meshSamples } from "../test/fixtures/meshSamples.ts";
 const q = new URLSearchParams(location.search);
 const theme = q.get("theme") === "dark" ? "dark" : "light";
 const at = Number(q.get("at"));
-const bare = q.has("bare");
+const bare = q.has("bare"),
+  live = q.has("live");
 const PAGE = { columns: 12, rows: 8, width: 1280, height: 720 };
 
 const CSS = `
@@ -68,10 +69,10 @@ const COMPLETIONS = [completeFromList(["LinearAlgebra", "rank", "eigvals"])];
 
 type Card = BoardCard & { kind: "plot" | "part" | "flow" | "code" };
 const CARDS: Record<string, Card> = {
-  plot: { kind: "plot", resizable: true },
-  part: { kind: "part", resizable: true },
-  flow: { kind: "flow", resizable: true },
-  code: { kind: "code", resizable: true },
+  plot: { kind: "plot", resizable: true, live },
+  part: { kind: "part", resizable: true, live },
+  flow: { kind: "flow", resizable: true, live },
+  code: { kind: "code", resizable: true, live },
 };
 const LAYOUT: BoardLayout = {
   columns: 12,

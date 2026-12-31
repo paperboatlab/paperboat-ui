@@ -131,6 +131,9 @@ export type BoardCard = {
   resizable?: boolean;
   /** What a person calls it (its remove key's label); default its id. */
   name?: string;
+  /** Its inside answers the pointer (a plot, a 3D part, code): a `bare` Board leaves it be, and the card is dragged by a
+   *  band round its edge, or by a finger held anywhere on it. */
+  live?: boolean;
 };
 
 /** The size a card opens at when its layout does not say. */

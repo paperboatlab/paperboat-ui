@@ -50,6 +50,8 @@ test("every token the components use is defined", () => {
     "--least",
     "--wire-ink",
     "--board-keys",
+    "--band",
+    "--band-out",
     "--pb-names-all",
     "--win-top",
   ]);
@@ -87,6 +89,7 @@ const NO_RING: Record<string, string> = {
   ".pb-reader-toc .file-row .nm": "has the ring, in one rule with .caret",
   ".search-field input": "the only field of its window, with the caret in it",
   ".board-deco-edit": "a text being written, with the caret in it",
+  ".board-cell-inside": "a press puts the focus there, for the keys of what is inside; no key reaches it",
   ".ve-grid": "the cell the keys are on is tinted",
   ".ve-grid td input": "the cell being written, with the caret in it",
   ".pb-editor .cm-editor.cm-focused": "the editor shows its caret",

@@ -39,6 +39,23 @@
 /* bare (Board's `bare`): nothing over a card until the pointer or the keyboard is in it */
 .board-grid.bare .board-cell-grip { opacity: 0; transition: opacity var(--motion); }
 .board-grid.bare .board-cell:is(:hover, :focus-within, .spanning) > .board-cell-grip { opacity: 1; }
+/* bare, a live card (BoardCard's `live`): its inside is left to itself, and it is dragged by a band round its edge, as
+   wide on the screen however small a page is shown, half of it outside but never past the middle of the gap, so two
+   cards' bands don't cross. The band draws nothing: the pointer says where it is, and the card's outline. The corner
+   and the card's keys lie over it. */
+.board-grid.bare .board-cell.live { cursor: auto; }
+.board-cell-inside { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; outline: none; }
+.board-cell-inside > .instrument { flex: 1; height: auto; }
+.board-cell-band {
+  position: absolute; inset: calc(-1 * var(--band-out, 5px)); z-index: 2; cursor: move;
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--band, 10px) var(--band, 10px), var(--band, 10px) calc(100% - var(--band, 10px)), calc(100% - var(--band, 10px)) calc(100% - var(--band, 10px)), calc(100% - var(--band, 10px)) var(--band, 10px), var(--band, 10px) var(--band, 10px));
+}
+.board-cell-edge { position: absolute; inset: 0; z-index: 2; border-radius: var(--radius-md); box-shadow: 0 0 0 calc(1.5px / var(--page-zoom, 1)) var(--accent-select); opacity: 0; pointer-events: none; transition: opacity var(--motion); }
+.board-cell-band:hover + .board-cell-edge { opacity: 1; }
+/* a finger held on a live card drags it: no selection or callout starts under it */
+@media (pointer: coarse) {
+  .board-grid.bare .board-cell.live { user-select: none; -webkit-touch-callout: none; }
+}
 /* touch (Board's `touch`): the card's own keys beside its × as raised as the × on any face, light or dark, and each key
    at least 32 px across, for a finger; the sizes (S, M, L, XL) in Arrange and Arrange's bar the same */
 .pb-board-touch .board-cell-keys .key.round.sm, .pb-board-touch .board-cell-keys .remove, .pb-board-touch .board-cell-tools .remove {
