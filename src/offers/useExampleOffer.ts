@@ -4,6 +4,9 @@
 // gives.
 import { createElement, type ReactNode, useRef, useState } from "react";
 import { type Example, installOffer, offeredAddons, type OfferedAddon, offeredLabel } from "../commands/commands.ts";
+import { kitToast } from "../feedback/catalogue.ts";
+import { withDetails } from "../feedback/details.ts";
+import type { ToastNews } from "../feedback/toastModel.ts";
 import type { useToasts } from "../feedback/Toasts.tsx";
 import { shell } from "../workspace/workspaceModel.ts";
 import { AppOffer } from "./AppOffer.tsx";
@@ -176,21 +179,43 @@ export function useExampleOffer({
   };
 }
 
-/** An example banner's Copy: into `from`, the folder the example was opened from, else into one picked as Open
- *  folder… picks it, else `ask`ed by the app. */
+/** An example is copied, said the same in every app: to a folder of yours, where the copy opens in a new window, or into
+ *  the shared hub a guest is in. `path` is where it is, as a person reads it. */
+export const exampleCopied = (name: string, path: string, into: "folder" | "hub" = "folder") =>
+  kitToast(into === "hub" ? "kit.msg.example-in-hub" : "kit.msg.example-copied", { name, path });
+
+/** An example isn't copied, and why: the first line of it, with Details for all, and the server's own Learn more when
+ *  the refusal names one. */
+export function exampleNotCopied(name: string, cause: unknown): ToastNews {
+  const e = cause as (Error & { help?: string; msg?: string }) | undefined;
+  return {
+    ...withDetails(e?.message ?? String(cause), (error) => kitToast("kit.msg.example-not-copied", { name, error })),
+    ...(e?.help ? { help: e.help, ...(e.msg ? { msg: e.msg } : {}) } : {}),
+  };
+}
+
+/** An example banner's Copy: into `from`, the folder the example was opened from (or one the app asked for), else into
+ *  one picked as Open folder… picks it, else `ask`ed by the app, which calls this again with what was typed. It says how
+ *  the copy went. A guest's copy into a shared hub is the app's own to make, with the two above. */
 export function copyExampleTo({
+  name,
   from,
   copy,
   ask,
-  failed,
+  show,
 }: {
+  /** The example's name. */
+  name: string;
   from?: string | null;
-  copy: (to: string) => void;
+  /** Copies it into `to` and opens the copy; answers where the copy is, as a person reads it. */
+  copy: (to: string) => Promise<string>;
   ask: () => void;
-  failed: (cause: unknown) => void;
+  show: Show;
 }) {
-  if (from) return copy(from);
+  const failed = (cause: unknown) => show(exampleNotCopied(name, cause));
+  const into = (to: string) => void copy(to).then((path) => show(exampleCopied(name, path)), failed);
+  if (from) return into(from);
   const system = shell();
   if (!system) return ask();
-  system.pickFolder("Copy the example to").then((to) => to && copy(to), failed);
+  system.pickFolder("Copy the example to").then((to) => to && into(to), failed);
 }
