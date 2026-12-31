@@ -142,6 +142,10 @@ export function usePlot2DPointer(o: PointerOptions) {
       if (key === "y2") view.current.y2 = r;
       else view.current.y = r;
     },
+    keep: () => {
+      const was = { ...view.current };
+      return () => Object.assign(view.current, was);
+    },
     tool: o.tool,
     cursors: o.cursors,
     setCursors: o.setCursors,

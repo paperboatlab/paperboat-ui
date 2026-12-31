@@ -1025,6 +1025,13 @@ export function ResultsPlot({
     setY: (key, r) => {
       zoom.current.y[key] = r;
     },
+    keep: () => {
+      const { x, y } = zoom.current;
+      const was = { x, y: { ...y } };
+      return () => {
+        zoom.current = was;
+      };
+    },
     tool: toolRef,
     cursors: cursorsRef,
     setCursors: (c) => {
@@ -1078,9 +1085,11 @@ export function ResultsPlot({
     levelDrag.current = false;
     if ((e.currentTarget as Element).hasPointerCapture(e.pointerId))
       (e.currentTarget as Element).releasePointerCapture(e.pointerId);
-    const level = dragLevel.current;
+    // a finger the browser took for the page's scroll leaves the level where it was
+    const level = e.type === "pointercancel" ? null : dragLevel.current;
     dragLevel.current = null;
     if (level !== null && trigger) setTrigger({ ...trigger, level: +level.toPrecision(4) });
+    else plot.current?.redraw(false);
   };
 
   // ---- Commands ----
