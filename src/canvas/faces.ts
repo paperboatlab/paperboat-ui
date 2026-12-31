@@ -27,8 +27,8 @@ export function blockTag(b: TagInput): string {
   return b.kind === "function" ? "fn" : b.kind;
 }
 
-/** The card's classes: its kind, its state and its look (linked bar, step ink, object square). */
-export function blockClasses(b: TagInput & { selected?: boolean }): string {
+/** The card's classes: its kind, its state and its look (linked bar, step ink, object square, a problem's outline). */
+export function blockClasses(b: TagInput & { selected?: boolean; problem?: boolean }): string {
   return [
     "block",
     `kind-${b.kind}`,
@@ -39,6 +39,7 @@ export function blockClasses(b: TagInput & { selected?: boolean }): string {
     b.state,
     b.commented && "commented",
     b.commented === "through" && "comment-through",
+    b.problem && "problem",
     b.selected && "selected",
   ]
     .filter(Boolean)
