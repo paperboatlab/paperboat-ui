@@ -96,9 +96,7 @@ class EventResponse extends Writable {
   #answer() {
     if (this.headersSent || this.destroyed) return;
     this.headersSent = true;
-    this.socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${this.#accept}\r\n\r\n`,
-    );
+    this.socket.write(switching(this.#accept));
     const type = String(this.getHeader("content-type") ?? "");
     this.#streaming = this.statusCode === 200 && type.startsWith("text/event-stream");
     // the first message says that the stream is there, whenever its first event comes
@@ -169,17 +167,57 @@ function listen(socket, head, res) {
   if (head?.length) take(head);
 }
 
+/** The accept word of the upgrade `req`'s handshake; null, having refused it, for what is no WebSocket or a page of
+ *  another origin than the request's host, as no browser keeps one from opening a socket. */
+function accepted(req, socket) {
+  socket.on("error", () => {});
+  const key = req.headers["sec-websocket-key"];
+  if (req.method !== "GET" || req.headers.upgrade?.toLowerCase() !== "websocket" || !key)
+    return void refuse(socket, 400, "Bad Request") ?? null;
+  const { origin, host = "" } = req.headers;
+  if (origin !== undefined && /^https?:\/\/(.+)$/i.exec(origin)?.[1].toLowerCase() !== host.toLowerCase())
+    return void refuse(socket, 403, "Forbidden") ?? null;
+  return createHash("sha1")
+    .update(key + GUID)
+    .digest("base64");
+}
+
+const switching = (accept) =>
+  `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`;
+
+/** A socket the server says texts on and hears nothing from but its end: the upgrade `req` answered, `gone` called once
+ *  when the page closes it or goes. Null for an upgrade that was refused. */
+export function textSocket(req, socket, head, gone) {
+  const accept = accepted(req, socket);
+  if (accept === null) return null;
+  let there = true;
+  const left = () => {
+    if (!there) return;
+    there = false;
+    if (!socket.writableEnded) socket.end(closing(1000));
+    // a page that never answers is not waited for
+    setTimeout(() => socket.destroy(), 5000).unref();
+    gone();
+  };
+  socket.on("end", left);
+  socket.on("close", left);
+  socket.setNoDelay(true);
+  socket.setTimeout(0);
+  socket.write(switching(accept));
+  listen(socket, head, { left });
+  return {
+    send(text) {
+      if (there && !socket.writableEnded) socket.write(frame(TEXT, Buffer.from(text)));
+    },
+  };
+}
+
 /** Answers the upgrade `req` for an event stream: `handle` is the server's own request handler, and gets the upgrade as
  *  its `GET` request with a response that writes to the socket. A page of another origin than the request's host is
  *  refused here, as no browser keeps one from opening a socket. */
 export function eventUpgrade(req, socket, head, handle) {
-  socket.on("error", () => {});
-  const key = req.headers["sec-websocket-key"];
-  if (req.method !== "GET" || req.headers.upgrade?.toLowerCase() !== "websocket" || !key)
-    return void refuse(socket, 400, "Bad Request");
-  const { origin, host = "" } = req.headers;
-  if (origin !== undefined && /^https?:\/\/(.+)$/i.exec(origin)?.[1].toLowerCase() !== host.toLowerCase())
-    return void refuse(socket, 403, "Forbidden");
+  const accept = accepted(req, socket);
+  if (accept === null) return;
   // `Last-Event-ID` comes in the address (eventSocket): the handler reads it where it always has
   const url = new URL(req.url ?? "/", "http://localhost");
   const last = url.searchParams.get("last-event-id");
@@ -188,13 +226,7 @@ export function eventUpgrade(req, socket, head, handle) {
     req.url = url.pathname + url.search;
     if (/^[ -~]{1,256}$/.test(last)) req.headers["last-event-id"] = last;
   }
-  const res = new EventResponse(
-    req,
-    socket,
-    createHash("sha1")
-      .update(key + GUID)
-      .digest("base64"),
-  );
+  const res = new EventResponse(req, socket, accept);
   socket.on("end", () => res.left());
   socket.on("close", () => res.left());
   socket.setNoDelay(true);

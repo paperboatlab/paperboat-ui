@@ -71,6 +71,11 @@
       "types": "./src/app-server.d.ts",
       "default": "./src/app-server.js"
     },
+    "./hold-window": "./src/holdWindow.ts",
+    "./window-server": {
+      "types": "./src/window-server.d.ts",
+      "default": "./src/window-server.js"
+    },
     "./guide-pages": {
       "types": "./src/guide-pages.d.ts",
       "default": "./src/guide-pages.js"

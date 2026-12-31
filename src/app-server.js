@@ -323,7 +323,7 @@ const listening = (socket) =>
 
 /** Starts paperboatd, detached (`$PAPERBOATD`, else on PATH), unless one already listens beside `socket`; then waits
  *  for `socket`, up to 20 s (a first start probes podman and docker). */
-async function startDaemon(socket, env) {
+export async function startDaemon(socket, env) {
   const control = path.join(path.dirname(socket), "control.sock");
   if (!(await listening(control))) {
     const exe =
