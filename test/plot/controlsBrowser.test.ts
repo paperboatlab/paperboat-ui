@@ -2,7 +2,7 @@
 // what a reader hears, and nothing before a run. CONTROL_SHOTS=<dir> saves the page. Skipped where no Chromium is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Chromium, NO_CHROMIUM, openChromium } from "../browser.ts";
+import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 const control = (id: string) => `document.querySelector("#${id} [role=slider]")`;
 const rect = (c: Chromium, element: string) =>
@@ -143,6 +143,85 @@ test("a Slider and a Knob send what is asked of them, during a run only", {
     };
     await labelled("small", ["−1000", "0", "1000"]);
     await labelled("long", ["−0.00001234", "0.00001234"]);
+  } finally {
+    await c.close();
+  }
+});
+
+// A run takes what is sent at its next step and says it after that (simplicial#1200): what it says meanwhile is older,
+// and a press that counted from it sent the same value again.
+test("a key held or tapped, and the wheel, move a step each time though the run answers late", {
+  skip: NO_CHROMIUM,
+  timeout: 60_000,
+}, async () => {
+  const c = await openChromium("controls-late", { width: 760, height: 620 });
+  try {
+    await c.resize(760, 620);
+    const url = await c.bundle("test/plot/controls.page.tsx", { head: `<meta charset="utf-8">` });
+    await c.navigate(`${url}?late=200`);
+    assert.ok(await c.until(`document.querySelectorAll(".instrument").length === 9`), "nine cards");
+    const sent = (name: string) =>
+      c.ev<number[]>(`window.sent.splice(0).filter((s) => s[0] === "${name}").map((s) => s[1])`);
+    const says = (id: string) => c.ev<string>(`${control(id)}.getAttribute("aria-valuetext")`);
+    const focus = (id: string) => c.ev(`${control(id)}.focus()`);
+    /** A key as a keyboard holds it down: again and again, 30 a second, and let go once. */
+    const hold = async (key: string, code: number, times: number) => {
+      const event = { key, code: key, windowsVirtualKeyCode: code };
+      for (let i = 0; i < times; i++) {
+        await c.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...event, autoRepeat: i > 0 });
+        await sleep(33);
+      }
+      await c.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+    };
+    const steps = (from: number, by: number) => Array.from({ length: 27 }, (_, i) => +(from + by * (i + 1)).toFixed(1));
+
+    // held: a step a repeat, on a Knob and on a Slider
+    await focus("gain");
+    await hold("ArrowUp", 38, 27);
+    assert.deepEqual(await sent("gain"), steps(4, 0.5));
+    assert.equal(await says("gain"), "17.5", "what was set, though the run has not said it yet");
+    await focus("slider");
+    await hold("ArrowRight", 39, 27);
+    assert.deepEqual(await sent("target"), steps(7, 0.1));
+    assert.equal(await says("slider"), "9.7 rad/s");
+
+    // tapped: let go between, and the next press still counts from the last
+    await focus("gain");
+    for (let i = 0; i < 27; i++) {
+      await c.key("ArrowDown");
+      await sleep(33);
+    }
+    assert.deepEqual(await sent("gain"), steps(17.5, -0.5));
+
+    // the wheel, a notch at a time
+    const knob = await c.middle(control("gain"));
+    for (let i = 0; i < 10; i++) {
+      await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: knob[0], y: knob[1], deltaX: 0, deltaY: -100 });
+      await sleep(33);
+    }
+    assert.deepEqual(await sent("gain"), [4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9]);
+
+    // once the run has said it, what it says next shows at once
+    await sleep(600);
+    await c.ev(`window.say.gain(12)`);
+    assert.ok(await c.until(`${control("gain")}.getAttribute("aria-valuetext") === "12"`, 10, 50));
+
+    // held, the run's own value waits; let go, it takes over though the run never says what was set
+    const up = { key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 };
+    await c.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...up });
+    await sleep(400);
+    await c.ev(`window.say.gain(3)`);
+    await sleep(2500);
+    assert.equal(await says("gain"), "12.5", "a key is down");
+    await c.send("Input.dispatchKeyEvent", { type: "keyUp", ...up });
+    assert.equal(await says("gain"), "12.5");
+    assert.ok(await c.until(`${control("gain")}.getAttribute("aria-valuetext") === "3"`, 60, 100));
+
+    // after the run, its value
+    await focus("gain");
+    await c.key("ArrowUp");
+    await c.ev(`(window.say.gain(2), window.stop.gain())`);
+    assert.ok(await c.until(`${control("gain")}.getAttribute("aria-valuetext") === "2"`, 10, 50));
   } finally {
     await c.close();
   }

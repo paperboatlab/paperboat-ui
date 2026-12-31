@@ -425,7 +425,8 @@ export type SliderInstrumentProps = {
   name: string;
   /** Default "slider" (a Knob's "knob"). */
   detail?: string;
-  /** What the host last latched; before a run, the start value. */
+  /** What the host last latched; before a run, the start value. The control shows it, but for what a person has just
+   *  set and the host hasn't said yet. */
   value: number;
   from: number;
   to: number;
@@ -454,12 +455,31 @@ const KEY_MOVES: Record<string, number> = {
   PageDown: -10,
 };
 
+/** How long (ms) a control let go goes on showing what was set, where the host doesn't say that value: the run holds
+ *  another, or someone else has set it since. */
+const ANSWER_MS = 2000;
+
 /** What a Slider and a Knob share: a slider to read out, its keys, the wheel once it is picked, a double-click, and a
  *  drag that the Board's card does not take. */
-function useControl({ name, value, from, to, step, initial, unit, live, onChange }: SliderInstrumentProps) {
+function useControl({ name, value: said, from, to, step, initial, unit, live, onChange }: SliderInstrumentProps) {
   const ref = useRef<HTMLDivElement>(null);
   const range = { from, to, step };
-  // what was sent last, until the host says its value: a held arrow goes on from there
+  // A run answers late, with values older than what has been set since. So what a person sets is shown, and stepped
+  // from, until the host says it: not while a key or the pointer has the control, and not for ever.
+  const [set, setSet] = useState<number | null>(null);
+  const [held, setHeld] = useState(false);
+  const value = live ? (set ?? said) : said;
+  useEffect(() => {
+    // after the run nothing is held: the key or the pointer that had it may never say it let go
+    if (!live) setHeld(false);
+    if (set === null) return;
+    const there = Math.abs(said - set) <= (step || Math.abs(to - from) / 1000) / 2;
+    if (!live || (!held && there)) return setSet(null);
+    if (held) return;
+    const late = setTimeout(() => setSet(null), ANSWER_MS);
+    return () => clearTimeout(late);
+  }, [set, held, said, live, from, to, step]);
+  // what a move counts from, at once: two presses before a render count twice
   const now = useRef(value);
   useLayoutEffect(() => {
     now.current = value;
@@ -467,8 +487,10 @@ function useControl({ name, value, from, to, step, initial, unit, live, onChange
   const send = (next: number) => {
     if (!live || next === now.current) return;
     now.current = next;
+    setSet(next);
     onChange(next);
   };
+  const letGo = () => setHeld(false);
   const move = (n: number) => send(nudged(now.current, n, range));
   const wheel = useRef(move);
   wheel.current = move;
@@ -485,6 +507,7 @@ function useControl({ name, value, from, to, step, initial, unit, live, onChange
     return () => el.removeEventListener("wheel", onWheel);
   }, [live]);
   return {
+    value,
     now,
     send,
     range,
@@ -494,6 +517,7 @@ function useControl({ name, value, from, to, step, initial, unit, live, onChange
       e.stopPropagation();
       e.currentTarget.focus({ preventScroll: true });
       e.currentTarget.setPointerCapture(e.pointerId);
+      setHeld(true);
       return true;
     },
     attrs: {
@@ -512,9 +536,13 @@ function useControl({ name, value, from, to, step, initial, unit, live, onChange
         if (!live || e.altKey || e.ctrlKey || e.metaKey || (!n && e.key !== "Home" && e.key !== "End")) return;
         e.preventDefault();
         e.stopPropagation();
+        setHeld(true);
         if (n) move(n);
         else send(onGrid(e.key === "Home" ? from : to, range));
       },
+      onKeyUp: letGo,
+      onBlur: letGo,
+      onLostPointerCapture: letGo,
       onDoubleClick: () => send(inRange(initial, from, to)),
       onClick: (e: { stopPropagation: () => void }) => e.stopPropagation(),
       // not the drag of the Board's card, nor a selection of text
@@ -538,8 +566,8 @@ function Labels({ major }: { major: DialScale["major"] }) {
 
 /** A Slider: one number on a straight scale, set during a run by a drag, the keys or the wheel. */
 export function SliderInstrument(props: SliderInstrumentProps) {
-  const { name, detail = "slider", value, from, to, unit, live } = props;
-  const { attrs, grab, send, range } = useControl(props);
+  const { name, detail = "slider", from, to, unit, live } = props;
+  const { attrs, grab, send, range, value } = useControl(props);
   const [track, width] = useWidth();
   const scale = endedScale(from, to, width < 150 ? 3 : width < 420 ? 5 : 9, width);
   const at = fraction(value, from, to),
@@ -595,8 +623,8 @@ function Spoke({ deg, a, b, className }: { deg: number; a: number; b: number; cl
 
 /** A Knob: the Slider as a turning knob, in the smallest card. Dragged up or right it turns up. */
 export function KnobInstrument(props: KnobInstrumentProps) {
-  const { name, detail = "knob", value, from, to, unit, live } = props;
-  const { attrs, grab, send, range, now } = useControl(props);
+  const { name, detail = "knob", from, to, unit, live } = props;
+  const { attrs, grab, send, range, now, value } = useControl(props);
   // where the pointer was, and the value before it was put on a step
   const drag = useRef({ x: 0, y: 0, raw: 0 });
   const angle = (v: number) => -135 + 270 * fraction(v, from, to);
