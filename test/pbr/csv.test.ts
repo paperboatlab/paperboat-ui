@@ -2,8 +2,9 @@
 // whatever the chunks they come in; cells quoted only when they must be; a row cut short dropped while writing.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CsvParser, csvCell, csvLine, parseCsv } from "../../src/pbr/csv.ts";
+import { CsvParser, csvCell, csvFileRows, csvLine, parseCsv } from "../../src/pbr/csv.ts";
 import { Sha256, sha256Hex } from "../../src/pbr/sha256.ts";
 import { fixtureText } from "./fixtures.ts";
 
@@ -105,4 +106,69 @@ test("SHA-256 in chunks of any size is the platform's", () => {
     for (let i = 0; i < n; i += 13) h.update(data.subarray(i, Math.min(n, i + 13)));
     assert.equal(h.hex(), want, `${n} bytes in chunks`);
   }
+});
+
+const rows = (text: string) => [...csvFileRows(text)];
+const cells = (text: string) => rows(text).map((r) => r.cells);
+
+test("a file somebody has: the byte order mark, CRLF, quotes, a comma and a line break inside them", () => {
+  assert.deepEqual(rows('\ufeff"time","R[1,1]","say ""hi""","two\r\nlines"\r\n0,1,a,b\r\n'), [
+    { line: 1, cells: ["time", "R[1,1]", 'say "hi"', "two\nlines"] },
+    { line: 3, cells: ["0", "1", "a", "b"] },
+  ]);
+});
+
+test("a file's empty lines and rows of nothing are left out, and each row knows its line", () => {
+  assert.deepEqual(rows("t,x\n\n0,1\n,\n   \n1,\n\n\n"), [
+    { line: 1, cells: ["t", "x"] },
+    { line: 3, cells: ["0", "1"] },
+    { line: 6, cells: ["1", ""] },
+  ]);
+  assert.deepEqual(rows(""), []);
+  assert.deepEqual(rows("\ufeff\r\n"), []);
+});
+
+test("a file's last line needs no newline, and the spaces round a cell go, quoted or not", () => {
+  assert.deepEqual(cells(' t , "R[1,1]" ,\t"a, ""b"" " \n 0 ,1, "" '), [
+    ["t", "R[1,1]", 'a, "b"'],
+    ["0", "1", ""],
+  ]);
+  // what stands inside quotes is left as it is, but for the spaces at its ends
+  assert.deepEqual(cells('"x, ""y"" ,z"\n'), [['x, "y" ,z']]);
+});
+
+test("a file's quote out of place is refused, naming the line", () => {
+  for (const text of ['t,x\n0,6"\n', 't,x\n0,"a"b\n', 't,x\n0,"a" "b"\n', 't,x\n0,"a\n'])
+    assert.throws(() => rows(text), { name: "PbrError", reason: "csv", message: /line [23]/ } as object, text);
+});
+
+test("a CSV Articula writes: each heading of a matrix's element is one cell", () => {
+  // `articula simulate --csv` of a 2 by 2 matrix `R` that turns a vector `x` by an angle `phi`, byte for byte
+  const read = [
+    ...csvFileRows(readFileSync(new URL("../fixtures/import/articula-matrix.csv", import.meta.url), "utf8")),
+  ];
+  const [head, ...data] = read.map((r) => r.cells);
+  assert.deepEqual(head, [
+    "t (s)",
+    "R[1,1]",
+    "R[1,2]",
+    "R[2,1]",
+    "R[2,2]",
+    "der(phi) (Hz)",
+    "phi (rad)",
+    "x[1] (m)",
+    "x[2] (m)",
+  ]);
+  assert.equal(data.length, 22);
+  for (const cells of data) assert.equal(cells.length, head!.length);
+  assert.equal(read.at(-1)!.line, 23);
+});
+
+test("a file is read no further than it is asked for", () => {
+  assert.deepEqual(csvFileRows('t,x\n0,a"b\n').next().value?.cells, ["t", "x"]);
+});
+
+test("the spaces round quotes are a file's only: the container's dialect refuses them", () => {
+  assert.throws(() => parseCsv('t, "x"\n'), { reason: "csv" } as object);
+  assert.throws(() => parseCsv('t,"x" \n'), { reason: "csv" } as object);
 });

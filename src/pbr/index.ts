@@ -4,7 +4,7 @@
 // paperboatd; a page carries neither. Its first kind, results, is @paperboatlab/ui/results.
 export { PbrError, type PbrReason } from "./error.ts";
 export { formatDouble, parseDouble, readDouble } from "./numbers.ts";
-export { CsvParser, csvCell, csvLine, parseCsv, type CsvCell } from "./csv.ts";
+export { CsvParser, csvCell, csvFileRows, csvLine, parseCsv, type CsvCell } from "./csv.ts";
 export { byUtf8, tomlDate, type ManifestLayout, type TomlTable, type TomlValue } from "./manifest.ts";
 export { parseVersion } from "./version.ts";
 export {
