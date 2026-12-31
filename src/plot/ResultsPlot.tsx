@@ -1382,6 +1382,20 @@ const spanOf = (plot: uPlot | null, scale: string) => {
 
 const signed = (x: number) => `${x >= 0 ? "+" : "−"}${formatCoord(Math.abs(x))}`;
 
+/** A box over the plot starts at `after` where it fits there, else it ends at `before`, held inside the plot's edges.
+ * Its width is that of its names and values, so it is measured. */
+function useBoxBeside(plot: uPlot | null, after: number, before: number) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const room = (plot?.root.clientWidth ?? Number.POSITIVE_INFINITY) - 4;
+    const width = el.offsetWidth;
+    const x = after + width <= room ? after : before - width;
+    el.style.left = `${Math.max(4, Math.min(x, room - width))}px`;
+  });
+  return box;
+}
+
 /** The cursors' deltas, beside B (the mockup's box): Δt, then each trace's Δ in its unit. */
 function CursorBox({
   plot,
@@ -1396,13 +1410,10 @@ function CursorBox({
   end?: number;
   named: (d: Drawn) => string;
 }) {
-  const left = plot ? plot.valToPos(Math.max(...cursors), "x") + plot.bbox.left / (devicePixelRatio || 1) + 10 : 10;
-  const flip = plot ? left > plot.over.clientWidth - 150 : false;
-  const style = flip
-    ? { left: Math.max(4, (plot?.valToPos(Math.min(...cursors), "x") ?? 0) - 170) }
-    : { left: Math.max(4, left) };
+  const at = (x: number) => (plot ? plot.valToPos(x, "x") + plot.bbox.left / (devicePixelRatio || 1) : 0);
+  const box = useBoxBeside(plot, at(Math.max(...cursors)) + 10, at(Math.min(...cursors)) - 10);
   return (
-    <div className="pb-results-box cursors" style={style} aria-label="Cursors">
+    <div ref={box} className="pb-results-box cursors" aria-label="Cursors">
       <div>
         <span>Δt</span> {formatCoord(cursors[1] - cursors[0])} s
       </div>
@@ -1434,13 +1445,9 @@ function HoverBox({
   named: (d: Drawn) => string;
 }) {
   const left = hover.px + (plot ? plot.bbox.left / (devicePixelRatio || 1) : Y_AXIS);
-  const flip = plot ? hover.px > plot.over.clientWidth - 190 : false;
+  const box = useBoxBeside(plot, left + 12, left - 12);
   return (
-    <div
-      className="pb-results-box hover"
-      style={flip ? { right: (plot?.root.clientWidth ?? 0) - left + 12 } : { left: left + 12 }}
-      aria-label="Readout"
-    >
+    <div ref={box} className="pb-results-box hover" aria-label="Readout">
       <div>
         <span>t</span> {readCoord(hover.x, spanOf(plot, "x"))} s
       </div>
