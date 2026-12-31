@@ -32,7 +32,9 @@ test("a noncommercial licence: the short words, the whole value on hover; anothe
     badge("PolyForm-Noncommercial-1.0.0 AND GPL-3.0-only"),
     /title="PolyForm-Noncommercial-1\.0\.0 AND GPL-3\.0-only">Free for noncommercial use · PolyForm Noncommercial</,
   );
-  const ours = "LicenseRef-Paperboat-Simplicial-Toolkit-for-Arduino";
-  assert.ok(badge(ours).includes(`title="${ours}">Free for noncommercial use<`));
+  // a licence of a package's own beside it: the value says it, the kit names no package
+  const own = "PolyForm-Noncommercial-1.0.0 AND LicenseRef-Some-Package";
+  assert.ok(badge(own).includes(`title="${own}">Free for noncommercial use · PolyForm Noncommercial<`));
+  assert.ok(!badge("LicenseRef-Some-Package").includes("noncommercial"));
   assert.ok(!badge("GPL-3.0-only").includes("title="));
 });
