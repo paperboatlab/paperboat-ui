@@ -68,7 +68,7 @@ function Fields({ readOnly }: { readOnly?: boolean }) {
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
           x
           <span className="well sm" style={{ width: 90 }}>
-            <NumberField aria-label="x" readOnly={readOnly} value={x} onChange={setX} />
+            <NumberField aria-label="x" arrows={{ min: 0, max: 20 }} readOnly={readOnly} value={x} onChange={setX} />
           </span>
           <RemoveKey
             label="Remove x"
