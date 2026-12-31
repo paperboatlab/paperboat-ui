@@ -26,6 +26,7 @@ export {
   type ArrangeWire,
 } from "./arrangeFlow.ts";
 export { arrangeOff } from "./arrangeOff.ts";
+export { useFitAfterArrange } from "./arrangeView.ts";
 export {
   arrangeRoom,
   type Room,

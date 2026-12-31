@@ -9,3 +9,9 @@
 .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gutter); }
 .win.frame { gap: 0; padding: 0 0 var(--gutter); }
 .frame .ws { gap: 0; }
+/* a side panel that has slid away, as a figure's pane with no figure to show: no width, so no line either, and nothing
+   in it takes the focus once it is gone */
+.panel.side.away {
+  border-width: 0; visibility: hidden;
+  transition: width var(--slide), border-width 0s var(--slide-time), visibility 0s var(--slide-time);
+}
