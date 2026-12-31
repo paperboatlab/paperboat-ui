@@ -1,12 +1,13 @@
 // Plots as a note holds them, in Chromium (resultsNote.page.tsx): x–y with one signal says so in the plot's place, a
-// signal named as its id is named once, x–y's first signal is named at its axis and is no entry of the legend, and a
-// wheel that takes Ctrl says so and leaves the page its plain wheel.
+// signal named as its id is named once, x–y's first signal is named at its axis and is no entry of the legend, a
+// matrix's element is written as its name wherever it is read, and a wheel that takes Ctrl says so and leaves the page
+// its plain wheel.
 // Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
-test("a plot in a note: an empty x–y says why, a name is said once, the wheel takes Ctrl", {
+test("a plot in a note: an empty x–y says why, a name is said once and as written, the wheel takes Ctrl", {
   skip: NO_CHROMIUM,
   timeout: 120_000,
 }, async () => {
@@ -43,6 +44,26 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
     assert.deepEqual(await texts(keys), ["Euler", "exact"]);
     assert.ok(await axisName(), "and the axis stays");
     assert.deepEqual(await texts("#four .pb-plothead .pb-plot-signame"), ["Position"], "its second element is a curve");
+
+    // an element's id has round brackets; its button, tooltip, readout and cursors say its name
+    assert.deepEqual(await texts("#five .pb-plothead .pb-plot-signame"), ["R[1,1]", "R[2,1]"]);
+    assert.deepEqual(
+      await c.ev(`[...document.querySelectorAll('#five .pb-plothead [data-tip^="Hide"]')].map((e) => e.dataset.tip)`),
+      ["Hide R[1,1]", "Hide R[2,1]"],
+    );
+    const [px, py] = await c.ev<[number, number]>(
+      `(() => { const e = document.querySelector('#five .u-over'); e.scrollIntoView({ block: "center" });
+        const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+    );
+    await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: px, y: py });
+    assert.ok(await c.until("!!document.querySelector(\"#five [aria-label='Readout']\")"), "the readout");
+    const names = async (box: string) =>
+      (await texts(`#five [aria-label="${box}"] div`)).slice(1).map((line) => line.replace(/ \S+ m$/, ""));
+    assert.deepEqual(await names("Readout"), ["R[1,1]", "R[2,1]"]);
+    await c.ev(`document.querySelector('#five .pb-results').focus(), true`);
+    await c.key("c");
+    assert.ok(await c.until("!!document.querySelector(\"#five [aria-label='Cursors']\")"), "the cursors");
+    assert.deepEqual(await names("Cursors"), ["Δ R[1,1]", "Δ R[2,1]"]);
 
     const move = (id: string) => c.ev<string>(`document.querySelector('#${id} button[data-tip^="Move"]').dataset.tip`);
     assert.match(await move("two"), /^Move: drag the plot along; (Ctrl|⌘) and the wheel zoom$/);

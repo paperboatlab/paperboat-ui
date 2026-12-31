@@ -2,7 +2,7 @@
 // search over name, id, path and unit, each with its unit and size (rows); a check shows or takes away a signal.
 import { useState } from "react";
 import { listKeys } from "../bar/listKeys.ts";
-import type { ResultsInput } from "./traces.ts";
+import { respells, type ResultsInput } from "./traces.ts";
 import { type PlotView, pickerRows } from "./model.ts";
 import type { ResultsSignal } from "../../results/resultsRead.ts";
 
@@ -54,7 +54,7 @@ export function ResultsPicker({
                   onChange={() => toggle(row.signal.id)}
                 />
                 <span className="name">{row.signal.name ?? row.name}</span>
-                <span className="id">{row.signal.id}</span>
+                <span className="id">{respells(row.signal) ? "" : row.signal.id}</span>
                 <span className="unit">{row.signal.unit ?? ""}</span>
                 <span className="size">{row.rows === undefined ? "" : row.rows.toLocaleString("en")}</span>
               </label>
@@ -81,8 +81,10 @@ export function SignalPicker({
   const [query, setQuery] = useState("");
   const rows = pickerRows(results, query);
   // the id, unless the row already says it: as its name, or as its name under its groups
-  const more = ({ id, name, path }: ResultsSignal, leaf: string) =>
-    id === (name ?? leaf) || (id === (path ?? id) && (name ?? leaf) === leaf) ? "" : id;
+  const more = (signal: ResultsSignal, leaf: string) => {
+    const { id, name, path } = signal;
+    return respells(signal) || id === (name ?? leaf) || (id === (path ?? id) && (name ?? leaf) === leaf) ? "" : id;
+  };
   const size = (s: ResultsSignal, n?: number) => {
     if (n === undefined) return "";
     const each = s.shape?.length ? ` × ${s.shape.join(" × ")}` : "";

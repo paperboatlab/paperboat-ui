@@ -30,7 +30,7 @@ import {
 import type { LiveSpan, LiveStatus, LiveTrigger } from "./live.ts";
 import type { Drawn, PlotLayout, PlotMode, PlotView } from "./model.ts";
 import { ResultsPicker } from "./ResultsPicker.tsx";
-import type { ResultsInput, Trace } from "./traces.ts";
+import { respells, type ResultsInput, type Trace } from "./traces.ts";
 import { displayChoices, shownUnit } from "./units.ts";
 
 /** A live run's controls. */
@@ -105,7 +105,8 @@ export function resultsSignals(
     const dash = drawn.find((d) => d.trace.file === 0 && d.trace.signal.id === id)?.dash;
     const unit = shownUnit(trace.unit, view.displayUnits[id]);
     const choices = displayChoices(trace.unit);
-    const about = [s.name && s.name !== s.id ? s.id : "", trace.style === "hold" ? "held" : ""].filter(Boolean);
+    const beside = s.name && s.name !== s.id && !respells(s) ? s.id : "";
+    const about = [beside, trace.style === "hold" ? "held" : ""].filter(Boolean);
     return [
       {
         id,

@@ -125,8 +125,8 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
       assert.ok(await c.until("!!document.querySelector('#plot .pb-results-box.hover')"));
       assert.deepEqual(await texts("#plot .pb-results-box.hover div > span"), [
         "t",
-        "motor.w (run 1)",
-        "rotor.w (run 2)",
+        "Motor speed (run 1)",
+        "Motor speed (run 2)",
       ]);
       await shot("all");
 
@@ -134,7 +134,7 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
       const csv = await exported("CSV, all");
       assert.equal(
         csv.split("\n")[0],
-        "time (run 1) (s),motor.w (run 1) (rad/s),time (run 2) (s),rotor.w (run 2) (rad/s)",
+        "time (run 1) (s),Motor speed (run 1) (rad/s),time (run 2) (s),Motor speed (run 2) (rad/s)",
       );
       assert.ok(+csv.trimEnd().split("\n").at(-1)!.split(",")[0]! > 4.99, "to the run's end");
       await boxZoom(0.2, 0.4);
@@ -195,7 +195,7 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
       );
       await strokes(["3", "3"], "still drawn");
       const now = await exported("CSV, all");
-      assert.equal(now.split("\n")[0], "time (live) (s),motor.i (live) (A),ctrl.u (live) (V)");
+      assert.equal(now.split("\n")[0], "time (live) (s),Current (live) (A),Command (live) (V)");
       assert.equal(+now.trimEnd().split("\n").at(-1)!.split(",")[0]!, await ev("window.shown.live.t - 0.001"));
       await shot("live");
 

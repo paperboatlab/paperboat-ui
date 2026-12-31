@@ -112,7 +112,7 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
       assert.ok(await ev(`!!document.querySelector("#main-plot [aria-label='Cursors']")`), "the cursors' box");
       const before = await texts("#main-plot [aria-label='Cursors'] div");
       assert.equal(before[0], "Δt 1.667 s");
-      assert.match(before[1], /^Δ motor\.w [+−][\d.]+ rad\/s$/);
+      assert.match(before[1], /^Δ Motor speed [+−][\d.]+ rad\/s$/);
       const bx = b.x + (b.w * 2) / 3;
       await drag(bx, b.y + b.h / 2, b.x + b.w * 0.8, b.y + b.h / 2);
       const after = await texts("#main-plot [aria-label='Cursors'] div");
@@ -126,7 +126,7 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
       await sleep(100);
       const readout = await texts("#main-plot [aria-label='Readout'] div");
       assert.match(readout[0], /^t 2\.\d+ s$/);
-      assert.ok(readout.some((r) => /motor\.w [\d.]+ rad\/s/.test(r)));
+      assert.ok(readout.some((r) => /Motor speed [\d.]+ rad\/s/.test(r)));
       await mouse("mouseMoved", 5, 5, { buttons: 0 });
 
       // Add signal: the tree by path, a search, a check shows the signal.

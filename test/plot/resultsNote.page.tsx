@@ -1,7 +1,8 @@
 // The page resultsNoteBrowser.test.ts drives: plots as a note holds them. A run of two signals, one named as its id,
 // opened in x–y with that one alone (#two, its wheel taking Ctrl); a run of one signal in x–y (#one); two Plot2Ds, one
-// with its wheel taking Ctrl, as a CSV's plot in a note; a run of three signals in x–y (#three); and one of a vector
-// alone in x–y, its first element the axis of its second (#four).
+// with its wheel taking Ctrl, as a CSV's plot in a note; a run of three signals in x–y (#three); one of a vector
+// alone in x–y, its first element the axis of its second (#four); and two elements of an imported matrix, whose ids
+// hold round brackets where their names hold square ones (#five).
 // window.views counts what each Plot2D told of its view, window.words holds what was written on a canvas.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -25,7 +26,7 @@ CanvasRenderingContext2D.prototype.fillText = function (...written) {
 
 type Signal = [id: string, name: string, unit?: string, shape?: number[]];
 
-async function run(signals: Signal[], view = ["theta"]): Promise<Results> {
+async function run(signals: Signal[], view = ["theta"], mode: "xy" | "time" = "xy"): Promise<Results> {
   const w = new ResultsWriter({
     store: memoryStore(),
     manifest: {
@@ -43,7 +44,7 @@ async function run(signals: Signal[], view = ["theta"]): Promise<Results> {
           path: id,
           ...(shape && { shape }),
         })),
-        view: [{ name: "Phase", mode: "xy", signals: view }],
+        view: [{ name: "Phase", mode, signals: view }],
       },
     },
   });
@@ -60,6 +61,10 @@ const COOLING: [string, string, string][] = [
   ["exact", "exact", "°C"],
 ];
 const VECTOR: Signal[] = [["p", "Position", "m", [2]]];
+const ELEMENTS: Signal[] = [
+  ["R(1,1)", "R[1,1]", "m"],
+  ["R(2,1)", "R[2,1]", "m"],
+];
 const box = { height: 260, display: "grid", marginBottom: 12 };
 
 function Page() {
@@ -69,7 +74,12 @@ function Page() {
       COOLING,
       COOLING.map(([id]) => id),
     );
-    void Promise.all([run([THETA, ["w", "Speed"]]), run([THETA]), cooling, run(VECTOR, ["p"])]).then((r) => {
+    const elements = run(
+      ELEMENTS,
+      ELEMENTS.map(([id]) => id),
+      "time",
+    );
+    void Promise.all([run([THETA, ["w", "Speed"]]), run([THETA]), cooling, run(VECTOR, ["p"]), elements]).then((r) => {
       setRuns(r);
       page.ready = true;
     });
@@ -88,6 +98,9 @@ function Page() {
       </div>
       <div id="four" style={box}>
         <ResultsPlot results={[runs[3]!]} />
+      </div>
+      <div id="five" style={box}>
+        <ResultsPlot results={[runs[4]!]} />
       </div>
       {(["ctrl", "any"] as const).map((id) => (
         <div key={id} id={id} style={box}>

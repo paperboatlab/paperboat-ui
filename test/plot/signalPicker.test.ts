@@ -29,6 +29,7 @@ test("a row writes a signal's id only when its name and groups do not already sa
     { id: "motor.w", path: "motor.w", table: "main", type: "f64" },
     { id: "v1", path: "motor.i", table: "main", type: "f64" },
     { id: "v2", name: "speed", table: "main", type: "f64" },
+    { id: "R(1,1)", name: "R[1,1]", table: "main", type: "f64" },
   ];
   const results = { signals, table: () => ({ rows: 3 }) };
   const m: string = html(h(SignalPicker, { results, onPick: () => {} }));
@@ -41,4 +42,7 @@ test("a row writes a signal's id only when its name and groups do not already sa
   assert.doesNotMatch(row("motor.w"), /motor\.w/);
   assert.match(row("v1"), /\|i\|.*\|v1\|/);
   assert.match(row("v2"), /\|speed\|.*\|v2\|/);
+  // an element's id is its name with round brackets, which an id has to have: nothing to read beside it
+  assert.match(row("R(1,1)"), /\|R\[1,1\]\|/);
+  assert.doesNotMatch(row("R(1,1)"), /R\(1,1\)/);
 });

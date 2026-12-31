@@ -69,6 +69,11 @@ export function labelOf(s: ResultsSignal, column: string): string {
   return column === s.id ? base : `${base}${column.slice(s.id.length)}`;
 }
 
+/** Whether a signal's id is its name as an id has to hold it, without brackets: the element `R[1,1]` of an imported
+ * CSV or MAT file has the id `R(1,1)`. Such an id says nothing the name doesn't, so it isn't written beside it. */
+export const respells = ({ id, name }: Pick<ResultsSignal, "id" | "name">) =>
+  name !== undefined && name !== id && name.replaceAll("[", "(").replaceAll("]", ")") === id;
+
 /** The traces of these signals (every one that plots, when none is named), read from the file in the order asked.
  * `file` is the file's place among the plot's results. */
 export function loadTraces(results: ResultsInput, file = 0, ids?: readonly string[]): Promise<Trace[]> {
