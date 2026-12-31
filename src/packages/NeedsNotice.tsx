@@ -19,6 +19,7 @@ export function NeedsNotice<T extends NeedRow>({
   onFind,
   onDetails,
   onHide,
+  guest = false,
 }: {
   /** What needs what: "lift-control.pss needs 2 packages." */
   title: string;
@@ -35,6 +36,8 @@ export function NeedsNotice<T extends NeedRow>({
   /** A refused one: the whole of what the CLI said. */
   onDetails?: (need: T) => void;
   onHide: () => void;
+  /** A guest of a shared hub, who may not install: no keys that get something, and each row says the host has to. */
+  guest?: boolean;
 }) {
   const rows = needShown(needs);
   const said = useSaid(title, rows);
@@ -50,7 +53,7 @@ export function NeedsNotice<T extends NeedRow>({
         <p>
           <b>{title}</b> {text}
         </p>
-        {onInstallAll && all.length >= Math.max(1, allFrom) && (
+        {!guest && onInstallAll && all.length >= Math.max(1, allFrom) && (
           <Key size="sm" onClick={() => onInstallAll(all)}>
             Install all ({all.length})
           </Key>
@@ -59,7 +62,14 @@ export function NeedsNotice<T extends NeedRow>({
       </div>
       <div className="needs-rows">
         {rows.map((r) => (
-          <NeedLine key={`${r.kind}/${r.name}`} need={r} onInstall={onInstall} onFind={onFind} onDetails={onDetails} />
+          <NeedLine
+            key={`${r.kind}/${r.name}`}
+            need={r}
+            guest={guest}
+            onInstall={onInstall}
+            onFind={onFind}
+            onDetails={onDetails}
+          />
         ))}
       </div>
     </div>
@@ -104,18 +114,20 @@ function useSaid(title: string, rows: readonly NeedRow[]) {
 
 function NeedLine<T extends NeedRow>({
   need: r,
+  guest,
   onInstall,
   onFind,
   onDetails,
 }: {
   need: T;
+  guest: boolean;
   onInstall: (need: T) => void;
   onFind?: (need: T) => void;
   onDetails?: (need: T) => void;
 }) {
   const w = r.work;
   const state = w?.state ?? (needMet(r) ? "ok" : "need");
-  const key = needKey(r);
+  const key = guest ? null : needKey(r);
   return (
     <div className={`needs-row ${state}`} data-need={r.name}>
       {w?.state === "working" ? (
@@ -128,7 +140,9 @@ function NeedLine<T extends NeedRow>({
         <small>{r.sub ?? kindLabel(r.kind)}</small>
       </span>
       <span className="needs-rest">
-        <span className="needs-why">{w ? w.text : (r.detail ?? needWords(r))}</span>
+        <span className="needs-why">
+          {w ? w.text : guest && r.install ? needWords(r, true) : (r.detail ?? needWords(r))}
+        </span>
         <span className="needs-keys">
           {w?.state === "failed" && w.why && onDetails && (
             <Key size="sm" onClick={() => onDetails(r)}>
@@ -140,7 +154,7 @@ function NeedLine<T extends NeedRow>({
               {key}
             </Key>
           )}
-          {!w && r.state === "unknown" && onFind && (
+          {!guest && !w && r.state === "unknown" && onFind && (
             <Key size="sm" kind="quiet" onClick={() => onFind(r)}>
               Find in Packages…
             </Key>
