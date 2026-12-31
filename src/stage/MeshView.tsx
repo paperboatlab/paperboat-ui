@@ -27,7 +27,8 @@ const SHEET = 2.12;
  *
  * On paper it is a still picture, as the person last turned it. So that a print has it without the view ever being on the
  * screen, each file of the page is read once for it, one after another, while the page is idle; an app that doesn't want
- * a large one read for that alone mounts its view when it comes near the screen.
+ * a large one read for that alone mounts its view when it comes near the screen. The picture is as wide over its height
+ * as a column of text, or with `ownShape` as the view's own place, for a place that keeps its size on paper (a slide).
  */
 export function MeshView(props: {
   /** The file, by the name `meshes` takes. */
@@ -37,11 +38,13 @@ export function MeshView(props: {
   /** Which of the file's axes points up, on the screen and on paper (default y, as in every glTF). A part from a CAD
    *  program or a 3D scanner mostly has z up, and no STL or PLY says so. */
   up?: UpAxis;
+  ownShape?: boolean;
 }) {
   return <OneMesh key={props.src} {...props} />;
 }
 
-function OneMesh({ src, meshes, up = "y" }: { src: string; meshes: MeshFiles; up?: UpAxis }) {
+function OneMesh(props: { src: string; meshes: MeshFiles; up?: UpAxis; ownShape?: boolean }) {
+  const { src, meshes, up = "y", ownShape = false } = props;
   const frame = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [seen, setSeen] = useState(false);
@@ -94,8 +97,9 @@ function OneMesh({ src, meshes, up = "y" }: { src: string; meshes: MeshFiles; up
           return;
         }
         setCaption(facts(file));
-        const { mesh, camera } = fitted(src, file, up, SHEET);
-        const picture = await drawStill(meshes, mesh, { ...camera, ...turned }, turned?.aspect ?? SHEET);
+        const paper = ownShape ? shapeOf(frame.current!) : SHEET;
+        const { mesh, camera } = fitted(src, file, up, paper);
+        const picture = await drawStill(meshes, mesh, { ...camera, ...turned }, turned?.aspect ?? paper);
         if (live) setStill(picture && URL.createObjectURL(picture));
       } finally {
         held.release();
@@ -104,23 +108,19 @@ function OneMesh({ src, meshes, up = "y" }: { src: string; meshes: MeshFiles; up
     return () => {
       live = false;
     };
-  }, [meshes, src, up, turned]);
+  }, [meshes, src, up, turned, ownShape]);
   useEffect(() => () => void (still && URL.revokeObjectURL(still)), [still]);
 
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(settle.current), []);
   const onTurn = (camera: SceneCameraState) => {
     clearTimeout(settle.current);
-    settle.current = setTimeout(() => {
-      const { clientWidth, clientHeight } = frame.current!;
-      setTurned({ ...camera, aspect: clientWidth / Math.max(clientHeight, 1) });
-    }, 200);
+    settle.current = setTimeout(() => setTurned({ ...camera, aspect: shapeOf(frame.current!) }), 200);
   };
 
   const scene = useMemo(() => {
     if (!file || !near) return null;
-    const { clientWidth, clientHeight } = frame.current!;
-    const { mesh, camera } = fitted(src, file, up, clientWidth / Math.max(clientHeight, 1));
+    const { mesh, camera } = fitted(src, file, up, shapeOf(frame.current!));
     return { entities: { [src]: mesh }, view: { mode: "3d" as const, camera } };
   }, [src, file, up, near]);
 
@@ -144,6 +144,9 @@ function OneMesh({ src, meshes, up = "y" }: { src: string; meshes: MeshFiles; up
     </figure>
   );
 }
+
+/** A place's width over its height. */
+const shapeOf = ({ clientWidth, clientHeight }: HTMLElement) => clientWidth / Math.max(clientHeight, 1);
 
 /** The mesh in the middle of a scene of its own size, stood up with its `up` axis on the scene's y, and the camera as
  *  near as has all of its box in the frame. */
