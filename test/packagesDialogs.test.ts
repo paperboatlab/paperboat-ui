@@ -155,7 +155,7 @@ test("the notice for a shared hub's guest: no key gets anything, and the row say
   assert.equal(n.host.querySelectorAll(".needs-row button").length, 0);
   assert.equal(n.key("Install all"), undefined);
   assert.match(n.host.textContent!, /isn't installed\. The host has to install it\./);
-  assert.match(n.host.textContent!, /you have 2\.1\.0, older\. The host has to update it\./);
+  assert.match(n.host.textContent!, /the host has 2\.1\.0, older, and has to update it\./);
   assert.ok(n.host.querySelector('button[aria-label="Hide until the file opens again"]'), "hiding is theirs");
   await n.done();
 });
