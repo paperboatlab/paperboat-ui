@@ -109,7 +109,7 @@ test("a Board card's keys come over its title's line: the names make way", optio
   assert.ok((await gap()) >= 0, `under the pointer it is clear of them: ${await gap()} px`);
 });
 
-test("on an app's own card the bar covers the x axis and its name whole, never half of a number", options, async () => {
+test("on an app's own card the bar covers the x axis' numbers and name whole, and cuts nothing", options, async () => {
   await c.ev(`window.tileApp(420, 260), document.fonts.ready.then(() => true)`);
   await sleep(400);
   const [px, py] = await c.middle(`document.querySelector(".pb-plot2d .u-over")`);
@@ -135,6 +135,7 @@ test("on an app's own card the bar covers the x axis and its name whole, never h
     };
   })()`);
   assert.equal(at.shown, "1");
-  // the numbers stand right under the frame: a bar that starts at the frame has them all under it
-  assert.ok(at.bar <= at.frame + 1, `the bar starts ${at.bar - at.frame} px under the frame ${JSON.stringify(at)}`);
+  // under the frame stand the ticks, 5 px, and from 9 px the numbers: the bar starts between the two
+  const under = at.bar - at.frame;
+  assert.ok(under >= 5 && under <= 8, `the bar starts ${under} px under the frame ${JSON.stringify(at)}`);
 });
