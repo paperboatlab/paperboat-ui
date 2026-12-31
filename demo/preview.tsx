@@ -2,7 +2,8 @@
 // ?app=articula, in one with its files in a side panel: `npm run demo`, then open demo/preview.html. A click on a file
 // another app owns shows it; the app's own opens here (the canvas says so). ?theme=dark, ?dir=rtl, ?scale=1.25,
 // ?setting=app (straight to the app), ?missing=julix (not installed). runs/step.pbr is the motor step as Simplicial
-// wrote it, answered by a stand-in for the pbr service. test/filePreviewBrowser.test.ts drives it.
+// wrote it, answered by a stand-in for the pbr service; ?hold says who wrote it only once window.said() is called, as a
+// large file does, and ?wrote=articula says that app did. test/filePreviewBrowser.test.ts drives it.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -115,6 +116,16 @@ const ROWS: FileEntry[] = PATHS.map((path) => ({
 /** What the page did, for the test. */
 const log: string[] = [];
 (window as unknown as { log: string[] }).log = log;
+/** ?hold: who wrote each results file asked about, until the test says it. */
+const held: (() => void)[] = [];
+(window as unknown as { said: () => void }).said = () => {
+  for (const say of held.splice(0)) say();
+};
+const originOf = (path: string) => {
+  log.push(`origin ${path}`);
+  const app = q.get("wrote") ?? "simplicial";
+  return q.has("hold") ? new Promise<string>((say) => held.push(() => say(app))) : Promise.resolve(app);
+};
 const read = async (path: string) => {
   log.push(`read ${path}`);
   const body = FILES[path];
@@ -163,7 +174,7 @@ function App() {
       return true;
     },
     read,
-    originOf: async (path) => (log.push(`origin ${path}`), "simplicial"),
+    originOf,
     results,
   });
   return (

@@ -355,3 +355,36 @@ test("it moves with the room: the list closing gives it the whole view", options
   await page.until(`${q(".pb-preview")}.getBoundingClientRect().left < ${beside} - 400`);
   assert.ok(Math.abs((await middle()) - (await center(".demo-bay"))[0]) < 2, "in the centre of the view");
 });
+
+test(
+  "a results file whose writer is told late never takes the place of what was picked after it",
+  options,
+  async () => {
+    const said = async () => {
+      await page.ev("window.said(), true");
+      await sleep(300);
+    };
+    const shown = () => text(".pb-preview h2");
+    await start("?hold", ["notes", "runs"]);
+    await press('[data-path="runs/step.pbr"]');
+    await show("notes/balance.md");
+    await said();
+    assert.equal(await shown(), "balance.md", "the note picked after it stays");
+    // and after the window is closed, nothing shows again
+    await press('[data-path="runs/step.pbr"]');
+    await press('.pb-preview [aria-label="Close (Esc)"]');
+    await said();
+    assert.equal(await has(".pb-preview"), false, "closed stays closed");
+    // another app's, with other apps' files opened straight away: that app doesn't open over the next pick
+    await start("?hold&setting=app&wrote=articula", ["design", "runs"]);
+    await page.ev("window.open = (u, n) => window.log.push('window ' + n); true");
+    await press('[data-path="runs/step.pbr"]');
+    await press('[data-path="design/lqr.jl"]');
+    await page.until('window.log.includes("window Julix")');
+    await said();
+    assert.deepEqual(
+      (await log()).filter((l) => l.startsWith("openIn")),
+      ["openIn julix design/lqr.jl"],
+    );
+  },
+);

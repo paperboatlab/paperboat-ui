@@ -98,7 +98,7 @@ modules' names differ only by case or one letter.
 | `people/` | Who is here | `PersonDisc.tsx` (a person's initial in a disc: here, away or lost), `personModel.ts` (the letters on it and the colour it takes) |
 | `offers/` | What an app offers the user to open or install | `ExampleBanner.tsx`, `InstallOffer.tsx` (install a package, then do what it was chosen for; `useInstallOffer` for Ctrl K's rows) and on it `ExampleOffer.tsx`, `PackageOffer.tsx`, `versions.ts`, `WebPageBar.tsx` / `webPage.ts` |
 | `transfer/` | Export and import | `Transfer.tsx` / `transferModel.ts` |
-| `hooks/` | Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |
+| `hooks/` | Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once), `useTickets.ts` (which of the things asked for is the last, for one that answers late) |
 | `widgets/` | A shared widget's public mark | `widgetMeta.ts` (`WidgetMeta`) |
 | `src/` itself | Subpaths | `index.ts`, `tokens.css`, `ui.css`, `glyphs.ts`, `palette.ts`, `flowfile.ts`, `qr.js`; Node only: `trash-server.js`, `write-server.js`, `boards-server.js`, `app-server.js`, `events-server.js` (part of `/app-server`), `sign-in-server.js`, `join-server.js`, `guide-pages.js`, `messages-server.js` (the server's and the page's), each with its `.d.ts`; and `page-look.js`, the look and the inlined fonts that the sign-in and join pages share |
 

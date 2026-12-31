@@ -7,6 +7,7 @@ import { useDismiss } from "../dialogs/dismiss.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
 import { editorOf } from "../editor/useEditorSettings.ts";
+import { useTickets } from "../hooks/useTickets.ts";
 import type { PbrClient } from "../pbr/client.ts";
 import { openInApp } from "../workspace/MorphView.tsx";
 import { fileClick, isPbr, type AppEntry, type ClickMode, type OpenMode } from "../workspace/morph.ts";
@@ -51,19 +52,25 @@ export function useFilePreview(options: FilePreviewOptions) {
   /** Who wrote the results file whose row took the focus: the press that focused the row clicks it next, and takes this
    *  answer rather than read the file's manifest again. */
   const asked = useRef<{ path: string; origin: Promise<string | undefined> } | null>(null);
+  /** A ticket for each file opened and each close: what who wrote a results file says late opens nothing after. */
+  const take = useTickets();
 
   /** Closes the window; a focus that was in it (or nowhere) goes back where it was. After a press on the main view,
    *  so does a focus the press left nowhere. */
-  const close = useCallback((why?: "outside" | "escape") => {
-    const back = opener.current;
-    const at = document.activeElement;
-    if (!at || at === document.body || box.current?.contains(at)) back?.focus();
-    if (why === "outside")
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body && back?.isConnected) back.focus();
-      });
-    setFile(null);
-  }, []);
+  const close = useCallback(
+    (why?: "outside" | "escape") => {
+      take();
+      const back = opener.current;
+      const at = document.activeElement;
+      if (!at || at === document.body || box.current?.contains(at)) back?.focus();
+      if (why === "outside")
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body && back?.isConnected) back.focus();
+        });
+      setFile(null);
+    },
+    [take],
+  );
 
   const goTo = useCallback((app: AppEntry, path: string) => {
     const { settings, openIn, before, failed } = latest.current;
@@ -100,12 +107,13 @@ export function useFilePreview(options: FilePreviewOptions) {
       const { originOf, results } = latest.current;
       const focused = asked.current;
       asked.current = null;
+      const last = take();
       if (!isPbr(path) || !originOf) return decide(path, how?.explicit);
       const written = focused?.path === path ? focused.origin : originOf(path).catch(() => undefined);
-      void written.then((origin) => decide(path, how?.explicit, origin));
+      void written.then((origin) => last() && decide(path, how?.explicit, origin));
       return !!results && !how?.explicit; // who wrote it isn't known yet: the window is where it most often shows
     },
-    [decide],
+    [decide, take],
   );
 
   const shown = file !== null;
@@ -134,10 +142,12 @@ export function useFilePreview(options: FilePreviewOptions) {
         setFile({ path, app: to.app, words: to.words });
       };
       const { originOf, results } = latest.current;
+      const last = take();
       if (!results || !originOf || !isPbr(path)) return show();
       const written = originOf(path).catch(() => undefined);
       asked.current = { path, origin: written };
-      void written.then((origin) => document.activeElement === row && show(origin)); // the arrows may have gone on
+      // the arrows may have gone on, and the window may have been closed
+      void written.then((origin) => last() && document.activeElement === row && show(origin));
     };
     // Tab from the list goes into the window, round its keys and back
     const onTab = (e: KeyboardEvent) => {
@@ -165,7 +175,7 @@ export function useFilePreview(options: FilePreviewOptions) {
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("keydown", onTab, true);
     };
-  }, [shown]);
+  }, [shown, take]);
 
   const { read, settings } = options;
   const view =
