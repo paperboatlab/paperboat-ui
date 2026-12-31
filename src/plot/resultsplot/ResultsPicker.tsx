@@ -5,6 +5,7 @@ import { listKeys } from "../bar/listKeys.ts";
 import { respells, type ResultsInput } from "./traces.ts";
 import { type PlotView, pickerRows } from "./model.ts";
 import type { ResultsSignal } from "../../results/resultsRead.ts";
+import { FindField } from "../../controls/FindField.tsx";
 
 export function ResultsPicker({
   results,
@@ -28,17 +29,7 @@ export function ResultsPicker({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: ↓ ↑ from the search go into the list of checks
     <div className="pb-results-picker" onKeyDown={listKeys}>
-      <div className="well">
-        <input
-          type="search"
-          placeholder="Search signals"
-          aria-label="Search signals"
-          value={query}
-          // biome-ignore lint/a11y/noAutofocus: the picker opens to its search
-          autoFocus
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
+      <FindField label="Search signals" value={query} onChange={setQuery} autoFocus />
       <ul aria-label="Signals">
         {rows.map((row) =>
           row.kind === "group" ? (
@@ -92,15 +83,7 @@ export function SignalPicker({
   };
   return (
     <div className="pb-results-picker">
-      <div className="well">
-        <input
-          type="search"
-          placeholder="Find a signal"
-          aria-label="Find a signal"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
+      <FindField label="Find a signal" value={query} onChange={setQuery} />
       <ul aria-label="Signals">
         {rows.map((row) =>
           row.kind === "group" ? (

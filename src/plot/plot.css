@@ -289,21 +289,21 @@
 .pb-results-picker li { font-size: var(--size-2xs); }
 .pb-results-picker li.group { color: var(--text-muted); font-family: var(--font-mono); padding-top: 4px; }
 .pb-results-picker li.none { color: var(--text-muted); padding: 6px; }
-.pb-results-picker label input { margin: 0; accent-color: var(--accent); }
-.pb-results-picker label {
+.pb-results-picker li label input { margin: 0; accent-color: var(--accent); }
+.pb-results-picker li label {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px;
   padding: 2px 4px; border-radius: var(--radius-sm); cursor: pointer;
 }
-.pb-results-picker label:hover { background: var(--surface-sunken); }
+.pb-results-picker li label:hover { background: var(--surface-sunken); }
 .pb-results-picker .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-results-picker .id, .pb-results-picker .unit, .pb-results-picker .size { font-family: var(--font-mono); color: var(--text-muted); }
 .pb-results-picker .size { text-align: right; min-width: 5ch; }
-.pb-results-picker button {
+.pb-results-picker li button {
   all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center; gap: 8px; padding: 2px 4px; border-radius: var(--radius-sm); cursor: pointer;
 }
-.pb-results-picker button:hover, .pb-results-picker button[aria-pressed="true"] { background: var(--surface-sunken); }
-.pb-results-picker button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-results-picker li button:hover, .pb-results-picker li button[aria-pressed="true"] { background: var(--surface-sunken); }
+.pb-results-picker li button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* An instrument's screen (the Scope on ResultsPlot): the plot alone, on the instrument's screen, its select box the
    screen's. */
 .pb-results.pb-screen { background: transparent; color: inherit; }

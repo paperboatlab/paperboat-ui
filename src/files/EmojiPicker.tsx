@@ -6,6 +6,7 @@ import { useDismiss } from "../dialogs/dismiss.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
 import { EMOJI, EMOJI_GROUPS, findEmoji, type Emoji } from "./emoji.ts";
 import { composing } from "../controls/composing.ts";
+import { FindField } from "../controls/FindField.tsx";
 
 const RECENT = "pb-emoji-recent";
 const RECENT_MAX = 16;
@@ -121,14 +122,7 @@ export function EmojiPicker({
         } else gridKeys(e);
       }}
     >
-      <input
-        className="pb-emoji-search"
-        type="search"
-        placeholder="Search emoji"
-        aria-label="Search emoji"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
+      <FindField className="pb-emoji-search" label="Search emoji" value={query} onChange={setQuery} />
       <div className="pb-emoji-body">
         {!query && recent.length > 0 && (
           <section aria-label="Recent">

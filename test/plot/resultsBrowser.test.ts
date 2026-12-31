@@ -145,7 +145,7 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
       await sleep(100);
       assert.deepEqual(await texts(".pb-results-picker label .name"), ["Position"]);
       await shot("picker");
-      await clickOn(".pb-results-picker label");
+      await clickOn(".pb-results-picker li label");
       assert.ok(await c.until(`document.querySelectorAll("#main-plot .pb-plothead .pb-plot-signame").length === 4`));
       await c.key("Escape");
       await sleep(100);

@@ -85,3 +85,13 @@ test("a press on a toast closes nothing: it lies over whatever is open", () => {
   const press = { id: "x", closest: (sel: string) => (sel === ".toasts" ? {} : null) } as unknown as EventTarget;
   assert.deepEqual(dismissOnPress([dialog], press), []);
 });
+
+test("Escape in a find field with words in it takes them out, and closes nothing", () => {
+  const card = layer("card", inside("card"));
+  const field = (words: boolean) =>
+    ({
+      getAttribute: (a: string) => (a === "data-takes-escape" && words ? "true" : null),
+    }) as unknown as EventTarget;
+  assert.equal(dismissOnEscape([card], field(true)), undefined);
+  assert.equal(dismissOnEscape([card], field(false)), 0);
+});

@@ -114,10 +114,13 @@
   box-shadow: var(--shadow-1);
 }
 .pb-emoji-search {
-  margin: 8px 8px 4px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-panel);
-  color: var(--text); font: var(--size-xs) var(--font-sans);
+  display: flex; align-items: center; gap: 6px; margin: 8px 8px 4px; padding: 5px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--surface-panel); color: var(--text); font: var(--size-xs) var(--font-sans);
 }
-.pb-emoji-search:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.pb-emoji-search:focus-within { outline: 2px solid var(--focus); outline-offset: -1px; }
+.pb-emoji-search input { all: unset; flex: 1; min-width: 0; }
+.pb-emoji-search > .pb-icon { display: none; }  /* a look of its own: the words alone */
+.pb-emoji-search > .remove { margin-block: -2px; }  /* no taller with words than without */
 .pb-emoji-body { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
 .pb-emoji-body h4 { margin: 8px 2px 4px; font: 500 var(--size-3xs) var(--font-mono); color: var(--text-muted); text-transform: uppercase; }
 .pb-emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }

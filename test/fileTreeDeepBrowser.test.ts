@@ -402,11 +402,7 @@ test("a folder's own emoji: Set icon… from its menu, a search, a pick; Reset i
     `([...document.querySelectorAll(".file-menu .menu-item")].find((m) => m.textContent.trim() === "Set icon…").click(), true)`,
   );
   await page.until(`!!document.querySelector(".pb-emoji-picker")`);
-  assert.equal(
-    await ev(`document.activeElement.classList.contains("pb-emoji-search")`),
-    true,
-    "the search has the focus",
-  );
+  assert.equal(await ev(`!!document.activeElement.closest(".pb-emoji-search")`), true, "the search has the focus");
   assert.equal(await ev(`document.querySelector(".pb-emoji-cell.on")?.textContent`), "📚", "its icon is marked");
   await page.send("Input.insertText", { text: "rocket" });
   await sleep(100);
