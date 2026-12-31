@@ -164,6 +164,7 @@ export function CompactBlock({
   connectors,
   live,
   art,
+  problem,
 }: {
   id: string;
   def: BlockDef;
@@ -184,6 +185,8 @@ export function CompactBlock({
   connectors?: Connectors;
   /** The app's own drawing of the icon, in place of `view.icon`'s token art; the icon still sizes the plate and places its ports. */
   art?: ReactNode;
+  /** Why it can't run as it is, in a sentence said under its name, its outline red. */
+  problem?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [over, setOver] = useState(false);
@@ -208,6 +211,7 @@ export function CompactBlock({
   const value = face ? (face.short ? whole : "") : art ? whole : plateCaption(def, params);
   const matrix = captionMatrix(def.view?.value, params);
   const peekId = useId();
+  const problemId = useId();
   const glyphName = def.view?.glyph ? captionValue(def.view.glyph, params) : "const";
   const icon = iconValid(def.view?.icon) ? def.view?.icon : undefined; // else the plain plate
   // Inside the 1px border: 54 tall and 62 wide at least, longer as a side's ports need.
@@ -275,6 +279,7 @@ export function CompactBlock({
         selected && "selected",
         commented && "commented",
         word && word,
+        problem && "problem",
         open && "open",
         over && "drop-on",
         shift !== null && "name-beside",
@@ -309,7 +314,9 @@ export function CompactBlock({
         tabIndex={0}
         aria-expanded={card ? open : undefined}
         aria-label={`${def.label} ${whole}`.trim()}
-        aria-describedby={face?.kind === "shape" ? peekId : undefined}
+        aria-describedby={
+          [problem && problemId, face?.kind === "shape" && peekId].filter(Boolean).join(" ") || undefined
+        }
         style={{ width: size.w, height: size.h }}
         title={card ? "Double-click to inspect and edit" : undefined}
         onKeyDown={(e) => {
@@ -385,6 +392,11 @@ export function CompactBlock({
           </span>
         )}
       </div>
+      {problem && (
+        <div id={problemId} className="plate-problem">
+          {problem}
+        </div>
+      )}
       {open && card && (
         <div
           className="block-float nodrag nowheel"

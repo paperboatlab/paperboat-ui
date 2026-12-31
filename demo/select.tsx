@@ -2,7 +2,8 @@
 // open demo/select.html. Two plates and a card selected, one plate not, a selected step wire with its handles and an
 // unselected wire. Each selected block takes --select-outline (a thin accent line set off it), the selected wire the
 // accent at 2 px, its arrow, handles and remove key too; hover is ink. Shift-drag draws the marquee, and once it ends
-// no box is left round the selection. Click, Shift-click and Shift-drag to try it.
+// no box is left round the selection. Click, Shift-click and Shift-drag to try it. ?problem adds a plate and a card
+// that can't run as they are, each saying why.
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -47,15 +48,24 @@ const DEFS: Record<string, BlockDef> = {
   gain: def("gain", "Gain", "K", true),
   sum: def("sum", "Sum", "+", true),
   clamp: def("clamp", "Clamp", "≤"),
+  out: def("out", "Digital output", "D9"),
 };
+/** ?problem: why a block can't run as it is. */
+const PROBLEM = "D9 is already used by Motor";
 
-function Plate({ id, data, selected }: NodeProps<Node<{ def: string }>>) {
-  return <CompactBlock id={id} def={DEFS[data.def]} params={{}} selected={!!selected} />;
+function Plate({ id, data, selected }: NodeProps<Node<{ def: string; problem?: string }>>) {
+  return <CompactBlock id={id} def={DEFS[data.def]} params={{}} selected={!!selected} problem={data.problem} />;
 }
 
-function Card({ selected }: NodeProps) {
+function Card({ data, selected }: NodeProps<Node<{ problem?: string }>>) {
   return (
-    <BlockCard name="PID" kind="function" selected={!!selected} ports={{ rows: <div style={{ height: 32 }} /> }} />
+    <BlockCard
+      name="PID"
+      kind="function"
+      selected={!!selected}
+      problem={data.problem}
+      ports={{ rows: <div style={{ height: 32 }} /> }}
+    />
   );
 }
 
@@ -91,6 +101,12 @@ const NODES: Node[] = [
   { id: "b", type: "plate", position: { x: 240, y: 120 }, data: { def: "sum" }, selected: true },
   { id: "c", type: "plate", position: { x: 440, y: 40 }, data: { def: "clamp" } },
   { id: "pid", type: "card", position: { x: 40, y: 220 }, data: {}, selected: true },
+  ...(q.has("problem")
+    ? [
+        { id: "lamp", type: "plate", position: { x: 280, y: 230 }, data: { def: "out", problem: PROBLEM } },
+        { id: "twice", type: "card", position: { x: 440, y: 220 }, data: { problem: PROBLEM } },
+      ]
+    : []),
 ];
 const EDGES: Edge[] = [
   { id: "a-b", source: "a", target: "b", type: "wire", data: { step: true }, selected: true },

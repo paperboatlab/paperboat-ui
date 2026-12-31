@@ -24,6 +24,7 @@ export function BlockCard({
   params,
   title,
   selected,
+  problem,
   ...tag
 }: TagInput & {
   name: string;
@@ -47,10 +48,12 @@ export function BlockCard({
   /** `ParamRow`s; none: no params section. */
   params?: ReactNode;
   title?: string;
+  /** Why it can't run as it is, in a sentence under the head, its outline red. */
+  problem?: string;
 }) {
   const word = blockTag(tag);
   return (
-    <div className={blockClasses({ ...tag, selected })} title={title}>
+    <div className={blockClasses({ ...tag, selected, problem: !!problem })} title={title}>
       {ports.top}
       <div className="block-title">
         <span className="block-name">{name}</span>
@@ -87,6 +90,7 @@ export function BlockCard({
         )}
         {keys}
       </div>
+      {problem && <div className="block-problem">{problem}</div>}
       {under && <div className="block-under nodrag nowheel nopan">{under}</div>}
       <div className="port-rows">
         {glyph}

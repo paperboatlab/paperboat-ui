@@ -94,7 +94,8 @@
 .compact-block:hover .plate { border-color: var(--line-ink); }  /* hover is ink, never the accent of a selection */
 .compact-block.selected .plate { outline: var(--select-outline); outline-offset: var(--select-offset); }  /* selection: a thin accent outline */
 .compact-block.running .plate { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); }  /* running: its outline (and the spinner) */
-.compact-block.failed .plate { border-color: var(--danger); }
+.compact-block.failed .plate, .compact-block.problem .plate { border-color: var(--danger); }
+.plate-problem { max-width: 176px; text-align: center; font: 500 var(--size-2xs) var(--font-sans); color: var(--danger-text); }
 .compact-block.commented .plate { opacity: 0.45; border-style: dashed; }  /* commented out: faded and dashed, as its card */
 .plate:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* the block itself, reached with Tab: one ring, round its face; React Flow's base.css leaves the browser's on the box
@@ -388,7 +389,9 @@
 .block.step { border-color: var(--line-ink); }
 .block.step .block-title { border-bottom-color: var(--line-ink); }
 .block.running { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); }
-.block.failed { border-color: var(--danger); }
+.block.failed, .block.problem { border-color: var(--danger); }
+/* why it can't run, in a sentence that wraps in the block's width */
+.block-problem { width: 0; min-width: 100%; box-sizing: border-box; padding: 4px 10px; border-bottom: 1px solid var(--line); font: 500 var(--size-2xs) var(--font-sans); color: var(--danger-text); }
 .block.missing { border: 1.5px dashed var(--danger); }
 .block.missing .block-name { color: var(--danger-text); }
 .block.commented { opacity: 0.45; border-style: dashed; }
