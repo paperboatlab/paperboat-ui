@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { keepWork, refusedWork, type NeedRow } from "../src/packages/needs.ts";
+import { keepWork, planChanges, refusedWork, type NeedRow } from "../src/packages/needs.ts";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
 Object.assign(globalThis, {
@@ -133,7 +133,7 @@ async function mount(calls: Record<string, unknown>) {
   const box: { n: Seen | null } = { n: null };
   function Probe() {
     box.n = useNeeds(calls);
-    return null;
+    return box.n!.offer;
   }
   await act(async () => root.render(h(Probe)));
   const n = () => box.n!;
@@ -397,5 +397,96 @@ test("hide lasts across a check until the key is asked again; keep drops the res
     ["b.pss"],
     "closed meanwhile: its check is dropped",
   );
+  await act(async () => root.unmount());
+});
+
+const optimization = { name: "optimization", range: "^0.3.0", from: "0.2.0", to: "0.3.0" };
+const simplicial = { app: "simplicial", label: "Simplicial", from: "0.18.0", to: "0.19.0", needed: "0.19.0" };
+
+test("planChanges: the apps updated first, then the packages; nothing where the plan has problems", () => {
+  assert.deepEqual(planChanges({ ok: true, updates: [optimization], app_updates: [simplicial] }), {
+    rows: [
+      ["Simplicial", "0.18.0 → 0.19.0"],
+      ["optimization", "0.2.0 → 0.3.0"],
+    ],
+    apps: ["simplicial"],
+  });
+  assert.deepEqual(planChanges({ app_updates: [{ ...simplicial, paperboat: "0.22.0" }] }).paperboat, {
+    needs: "Simplicial 0.19.0",
+    version: "0.22.0",
+  });
+  for (const plan of [null, "x", {}, { ok: false, updates: [optimization] }])
+    assert.deepEqual(planChanges(plan), { rows: [], apps: [] });
+});
+
+const pressKey = (words: string) =>
+  act(async () => {
+    [...document.querySelectorAll<HTMLButtonElement>(".dialog button")]
+      .find((b) => b.textContent?.includes(words))!
+      .dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+  });
+
+test("an install that updates other things asks once: no changes nothing, yes installs with the apps named", async () => {
+  const did: string[] = [];
+  const { root, n, rows } = await mount({
+    check: async () => [
+      row({ install: control }),
+      row({ name: "meshop", install: { package: "meshop", version: "1.2.0", update: false } }),
+    ],
+    plan: async (r: NeedRow) => ({ updates: [optimization], app_updates: r.name === "control" ? [simplicial] : [] }),
+    install: async (r: NeedRow, w: { apps: string[] }) => void did.push(`${r.name} after ${w.apps.join()}`),
+  });
+  await act(async () => n().ask("lift.pss", undefined));
+  await settle();
+  let done!: Promise<boolean>;
+  await act(async () => {
+    done = n().install("lift.pss", rows("lift.pss")!);
+  });
+  await settle();
+  const dialog = () => document.querySelector(".dialog")!;
+  assert.equal(dialog().querySelector("h2")?.textContent, "Install 2 packages?");
+  assert.match(dialog().textContent!, /They need newer versions of what you have\./);
+  assert.equal(dialog().querySelectorAll(".offer-adds li").length, 2, "each thing once");
+  await pressKey("Cancel");
+  assert.equal(await done, false);
+  assert.deepEqual(did, []);
+  assert.deepEqual(
+    rows("lift.pss")!.map((r) => r.work),
+    [undefined, undefined],
+  );
+  await act(async () => {
+    done = n().install("lift.pss", [rows("lift.pss")![0]]);
+  });
+  await settle();
+  assert.equal(dialog().querySelector("h2")?.textContent, "Install control 0.3.1?");
+  await pressKey("Install and update");
+  await settle();
+  assert.equal(await done, true);
+  assert.deepEqual(did, ["control after simplicial"]);
+  assert.equal(document.querySelector(".dialog"), null);
+  await act(async () => root.unmount());
+});
+
+test("an app that wants a newer Paperboat: its update is named first, with its key, and nothing is installed", async () => {
+  const did: string[] = [];
+  const { root, n, rows } = await mount({
+    check: async () => [row({ install: control })],
+    plan: async () => ({ app_updates: [{ ...simplicial, paperboat: "0.22.0" }] }),
+    paperboat: { key: "Open the Launcher", run: () => did.push("launcher") },
+    install: async () => void did.push("install"),
+  });
+  await act(async () => n().ask("lift.pss", undefined));
+  await settle();
+  let done!: Promise<boolean>;
+  await act(async () => {
+    done = n().install("lift.pss", rows("lift.pss")!);
+  });
+  await settle();
+  const dialog = document.querySelector(".dialog")!;
+  assert.equal(dialog.querySelector("h2")?.textContent, "Update Paperboat first");
+  assert.match(dialog.textContent!, /control 0\.3\.1 needs Simplicial 0\.19\.0, which needs Paperboat 0\.22\.0\./);
+  await pressKey("Open the Launcher");
+  assert.equal(await done, false);
+  assert.deepEqual(did, ["launcher"]);
   await act(async () => root.unmount());
 });

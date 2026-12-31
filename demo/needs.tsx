@@ -47,6 +47,13 @@ function Notices() {
       }),
       need({ name: "vision", range: "^0.1.0", state: "unknown", sub: "toolkit · its block camera" }),
     ],
+    // ?plan=1: an install that updates other things asks first
+    plan: q.has("plan")
+      ? async () => ({
+          updates: [{ name: "optimization", from: "0.2.0", to: "0.3.0" }],
+          app_updates: [{ app: "simplicial", label: "Simplicial", from: "0.18.0", to: "0.19.0" }],
+        })
+      : undefined,
     install: async (_r, { line }) => {
       line("checking it fits…");
       await new Promise((ok) => setTimeout(ok, 1500));
@@ -55,6 +62,14 @@ function Notices() {
     },
   });
   useEffect(() => needs.ask("lift-control.pss", undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // ?plan=1 presses the first row's key, so that the question is there
+  const first = needs.notices[0]?.rows.find((r) => r.install && !r.work);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (!q.has("plan") || !first || pressed.current) return;
+    pressed.current = true;
+    void needs.install("lift-control.pss", [first]);
+  });
   const pss = needs.notices[0]?.rows ?? [];
   const install = (n: NeedRow) => void needs.install("lift-control.pss", [n]);
   const mo: NeedRow[] = [
@@ -140,6 +155,7 @@ function Notices() {
   const nop = () => {};
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1000 }}>
+      {needs.offer}
       <NeedsNotice
         title="lift-control.pss needs 2 packages."
         text="Their blocks stay as lost blocks until they are installed; installing restarts the station to load them."
