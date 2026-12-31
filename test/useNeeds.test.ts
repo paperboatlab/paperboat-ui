@@ -490,3 +490,30 @@ test("an app that wants a newer Paperboat: its update is named first, with its k
   assert.deepEqual(did, ["launcher"]);
   await act(async () => root.unmount());
 });
+
+test("an install that would update this app, which runs: one sentence, and the key opens the Launcher", async () => {
+  const did: string[] = [];
+  const { root, n, rows } = await mount({
+    check: async () => [row({ install: control })],
+    plan: async () => ({ updates: [optimization], app_updates: [simplicial] }),
+    app: { id: "simplicial", label: "Simplicial", open: () => did.push("launcher") },
+    install: async () => void did.push("install"),
+  });
+  await act(async () => n().ask("lift.pss", undefined));
+  await settle();
+  let done!: Promise<boolean>;
+  await act(async () => {
+    done = n().install("lift.pss", rows("lift.pss")!);
+  });
+  await settle();
+  const dialog = document.querySelector(".dialog")!;
+  assert.equal(dialog.querySelector("h2")?.textContent, "Update Simplicial first");
+  assert.match(
+    dialog.textContent!,
+    /control 0\.3\.1 needs a newer Simplicial\. Close Simplicial, then update it in the Launcher\./,
+  );
+  await pressKey("Open Launcher");
+  assert.equal(await done, false);
+  assert.deepEqual(did, ["launcher"]);
+  await act(async () => root.unmount());
+});

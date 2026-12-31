@@ -35,6 +35,9 @@ export type NeedsCalls<T extends NeedRow, C> = {
   plan?: (row: T) => Promise<unknown>;
   /** The key that goes to Paperboat's update, where an app wants a newer Paperboat first; none: the install says why. */
   paperboat?: { key: string; run: () => void };
+  /** This app, where an install would update it (by its dry run, `plan`): it isn't updated while it runs, so the one key
+   *  opens the Launcher. */
+  app?: { id: string; label: string; open: () => void };
   /** After installs of which one went in: by default the key is checked again 1.5 s later (the ticks a moment, then a
    *  met row goes, and the notice once all are). Simplicial restarts its station instead. */
   after?: (key: string, ctx: C) => void;
@@ -211,18 +214,27 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
     const what = rows.length === 1 ? `${installName(i)} ${i.version}` : `${rows.length} packages`;
     const updates = rows.every((r) => r.install!.update);
     const later = callsNow.current.paperboat && changes.paperboat;
+    const self = !later && changes.apps.includes(callsNow.current.app?.id ?? "") ? callsNow.current.app : undefined;
+    const needs = rows.length === 1 ? `${what} needs` : "They need";
     offer = createElement(PackageOffer, {
-      title: later ? "Update Paperboat first" : `${updates ? "Update" : "Install"} ${what}?`,
+      title: later
+        ? "Update Paperboat first"
+        : self
+          ? `Update ${self.label} first`
+          : `${updates ? "Update" : "Install"} ${what}?`,
       question: later
         ? `${what} needs ${later.needs}, which needs Paperboat ${later.version}.`
-        : `${rows.length === 1 ? `${what} needs` : "They need"} newer versions of what you have.`,
-      rows: later ? [] : changes.rows,
+        : self
+          ? `${needs} a newer ${self.label}. Close ${self.label}, then update it in the Launcher.`
+          : `${needs} newer versions of what you have.`,
+      rows: later || self ? [] : changes.rows,
       rowsLabel: "What is updated",
-      ok: later ? callsNow.current.paperboat!.key : updates ? "Update" : "Install and update",
+      ok: later ? callsNow.current.paperboat!.key : self ? "Open Launcher" : updates ? "Update" : "Install and update",
       onOk: () => {
-        if (!later) return answer(true);
+        if (!later && !self) return answer(true);
         answer(false);
-        callsNow.current.paperboat!.run();
+        if (self) self.open();
+        else callsNow.current.paperboat!.run();
       },
       onNo: () => answer(false),
     });

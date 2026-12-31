@@ -10,6 +10,7 @@ export function AppOffer({
   leaves,
   guest,
   paperboatKey,
+  inApp,
   onOk,
   onClose,
 }: {
@@ -20,12 +21,15 @@ export function AppOffer({
   guest?: boolean;
   /** The key where Paperboat comes first: "Update Paperboat"; none where this isn't the Paperboat to update. */
   paperboatKey?: string;
-  /** The primary key: get the app and open the example, or go to Paperboat's update where `needs.paperboat`. */
+  /** Inside the app itself, which isn't updated while it runs: the key opens the Launcher. */
+  inApp?: boolean;
+  /** The primary key: get the app and open the example, go to Paperboat's update where `needs.paperboat`, or `inApp`
+   *  open the Launcher. */
   onOk: () => void;
   /** Cancel or Close, also Esc. */
   onClose: () => void;
 }) {
-  const { title, text, ok } = appOfferWords(needs, { guest, paperboatKey });
+  const { title, text, ok } = appOfferWords(needs, { guest, paperboatKey, inApp });
   return (
     <Dialog
       type="question"

@@ -206,3 +206,50 @@ test("the banner's Copy goes where the example came from, else to a folder picke
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(said, ["copy /home/kim/rig", "ask", "Copy the example to", "copy /home/kim/copy"]);
 });
+
+const newer = {
+  app: "simplicial",
+  label: "Simplicial",
+  needed: "0.19.0",
+  have: "0.18.0",
+  action: "update",
+  example: "Pendulum",
+};
+
+test("one that needs a newer app is offered in place of an error, and its key opens the Launcher on it", async () => {
+  for (const open of [
+    async () => {
+      throw Object.assign(new Error("needs Simplicial 0.19.0"), { needs_app: newer });
+    },
+    async () => ({ needs_app: newer }),
+  ]) {
+    const opened: unknown[] = [];
+    const t = await hook({ open, app: { open: (n: unknown) => opened.push(n) } });
+    await t.run(() => t.now().openExample("Rigs/Pendulum"));
+    const { onOk, onClose, ...offer } = t.now().offer.props;
+    assert.deepEqual(offer, { needs: newer, inApp: true, guest: undefined, paperboatKey: "Update Paperboat" });
+    assert.deepEqual(t.failures, []);
+    await t.run(() => onOk());
+    assert.deepEqual(opened, [newer]);
+    assert.equal(t.now().offer, null);
+    await t.close();
+  }
+});
+
+test("a guest's is offered as such; without `app` it is a failure as before", async () => {
+  const refused = Object.assign(new Error("needs Simplicial 0.19.0"), { needs_app: newer });
+  const open = async () => {
+    throw refused;
+  };
+  const guest = await hook({ open, app: { guest: true, open: () => {} } });
+  await guest.run(() => guest.now().openExample("Rigs/Pendulum"));
+  assert.equal(guest.now().offer.props.guest, true);
+  await guest.run(() => guest.now().offer.props.onClose());
+  assert.equal(guest.now().offer, null);
+  await guest.close();
+  const bare = await hook({ open });
+  await bare.run(() => bare.now().openExample("Rigs/Pendulum"));
+  assert.equal(bare.now().offer, null);
+  assert.deepEqual(bare.failures, [refused]);
+  await bare.close();
+});
