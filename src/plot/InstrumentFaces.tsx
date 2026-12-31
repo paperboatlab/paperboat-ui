@@ -17,17 +17,21 @@ import {
   onGrid,
 } from "./dial.ts";
 import { Instrument } from "./Instrument.tsx";
+import { runs } from "./gaps.ts";
 import { type Grid, GRID_BY_SIZE, graphValue, isPicture, readout, smallGrid } from "./readout.ts";
 import type { ScopeChannel } from "./scope/types.ts";
 
 const W = 300,
   H = 100;
 
-/** Whether a channel's samples are all one place, so no line shows them. */
-const isAlone = ({ times, values }: ScopeChannel["buf"]) => {
-  for (let i = 1; i < times.length; i++) if (times[i] !== times[0] || values[i] !== values[0]) return false;
-  return times.length > 0;
-};
+/** A channel's runs of samples between its gaps (a NaN or ±Inf), and whether each is all one place, so no line shows
+ * it: the only sample, or one between two gaps. */
+const stretches = ({ times, values }: ScopeChannel["buf"]) =>
+  runs(times.length, (i) => Number.isFinite(times[i]) && Number.isFinite(values[i])).map(([from, to]) => {
+    let lone = true;
+    for (let i = from + 1; i < to; i++) lone &&= times[i] === times[from] && values[i] === values[from];
+    return { from, to, lone };
+  });
 
 export type GraphInstrumentProps = {
   name: string;
@@ -46,41 +50,45 @@ export function GraphInstrument({ name, detail, channels, unit, idle }: GraphIns
     tMax = -Infinity,
     vMin = Infinity,
     vMax = -Infinity;
-  for (const c of channels)
-    for (let i = 0; i < c.buf.times.length; i++) {
-      tMin = Math.min(tMin, c.buf.times[i]);
-      tMax = Math.max(tMax, c.buf.times[i]);
-      vMin = Math.min(vMin, c.buf.values[i]);
-      vMax = Math.max(vMax, c.buf.values[i]);
-    }
+  const drawn = channels.map((c) => stretches(c.buf));
+  channels.forEach((c, k) => {
+    for (const { from, to } of drawn[k])
+      for (let i = from; i < to; i++) {
+        tMin = Math.min(tMin, c.buf.times[i]);
+        tMax = Math.max(tMax, c.buf.times[i]);
+        vMin = Math.min(vMin, c.buf.values[i]);
+        vMax = Math.max(vMax, c.buf.values[i]);
+      }
+  });
   const span = vMax - vMin || 1,
     width = tMax - tMin || 1;
   // one time, or one value at it, is in the middle of the screen
   const x = (t: number) => (tMax === tMin ? W / 2 : ((t - tMin) / width) * W);
   const y = (v: number) => (tMax === tMin && vMax === vMin ? H / 2 : H - 6 - ((v - vMin) / span) * (H - 12));
-  const points = ({ buf }: ScopeChannel) => {
-    const alone = isAlone(buf);
+  const points = ({ buf }: ScopeChannel, { from, to, lone }: { from: number; to: number; lone: boolean }) => {
     let out = "";
-    for (let i = 0; i < buf.times.length; i++) {
+    for (let i = from; i < to; i++) {
       // a dot at the screen's side would be cut in half
-      const at = alone ? Math.min(W - 6, Math.max(6, x(buf.times[i]))) : x(buf.times[i]);
+      const at = lone ? Math.min(W - 6, Math.max(6, x(buf.times[i]))) : x(buf.times[i]);
       out += `${at.toFixed(1)},${y(buf.values[i]).toFixed(1)} `;
     }
-    // a point alone (one sample) has no line: named twice, a line of no length, which its round caps draw as a dot
-    return alone ? out + out : out;
+    // a point alone has no line: named twice, a line of no length, which its round caps draw as a dot
+    return lone ? out + out : out;
   };
   return (
     <Instrument name={name} detail={detail} value={graphValue(channels, idle, unit)} idle={idle} className="graph">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-        {channels.map((c, i) => (
-          <polyline
-            key={c.id}
-            className={`trace trace-${i % 8}${isAlone(c.buf) ? " lone" : ""}`}
-            points={points(c)}
-            fill="none"
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
+        {channels.map((c, i) =>
+          drawn[i].map((run) => (
+            <polyline
+              key={`${c.id}-${run.from}`}
+              className={`trace trace-${i % 8}${run.lone ? " lone" : ""}`}
+              points={points(c, run)}
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+            />
+          )),
+        )}
       </svg>
     </Instrument>
   );

@@ -197,18 +197,8 @@ export function drawCrosshair(
   ctx.restore();
 }
 
-function isNonDecreasing(xs: ArrayLike<number | null | undefined>): boolean {
-  let prev = -Infinity;
-  for (let i = 0; i < xs.length; i++) {
-    const v = xs[i];
-    if (v === null || v === undefined || !Number.isFinite(v)) return false;
-    if (v < prev) return false;
-    prev = v;
-  }
-  return xs.length > 0;
-}
-
-/** Sample `y` at `targetX` via linear interpolation for monotonic `x`, else nearest finite `(x, y)` in X. */
+/** Sample `y` at `targetX` via linear interpolation for monotonic `x`, else nearest finite `(x, y)` in X. In a gap of a
+ * monotonic curve (a NaN or ±Inf for x or y) there is no value: null. */
 export function sampleSeriesAtX(
   xs: ArrayLike<number | null | undefined>,
   ys: ArrayLike<number | null | undefined>,
@@ -216,20 +206,24 @@ export function sampleSeriesAtX(
 ): number | null {
   const n = Math.min(xs.length, ys.length);
   if (n === 0 || !Number.isFinite(targetX)) return null;
-  if (isNonDecreasing(xs)) {
-    const fy = new Float64Array(n);
-    const fx = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      const y = ys[i];
-      if (y === null || y === undefined || !Number.isFinite(y)) {
-        // Fall through to nearest-point scan when data contains gaps.
-        fx[0] = NaN;
-        break;
-      }
-      fx[i] = Number(xs[i]);
-      fy[i] = y;
+  // a gap keeps the x before it, so the x stay in order around it
+  const fx = new Float64Array(n);
+  const fy = new Float64Array(n);
+  let prev = -Infinity,
+    monotonic = true;
+  for (let i = 0; i < n && monotonic; i++) {
+    const x = xs[i] ?? NaN,
+      y = ys[i] ?? NaN;
+    if (Number.isFinite(x)) {
+      monotonic = x >= prev;
+      prev = x;
     }
-    if (!Number.isNaN(fx[0])) return valueAt(fx, fy, targetX);
+    fx[i] = prev;
+    fy[i] = Number.isFinite(x) && Number.isFinite(y) ? y : NaN;
+  }
+  if (monotonic) {
+    const v = valueAt(fx, fy, targetX);
+    return v !== null && Number.isFinite(v) ? v : null;
   }
   let bestDist = Infinity;
   let bestY: number | null = null;

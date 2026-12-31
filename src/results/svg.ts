@@ -218,12 +218,11 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   for (const s of fig.series) {
     const a = fig.axes[s.axis];
     if (!a) continue;
-    const alone = onePoint(s);
-    if (alone)
+    const { d, dots } = pathOf(s, X, Y(a));
+    for (const [x, y] of dots)
       out.push(
-        `<circle cx="${n(X(alone[0]))}" cy="${n(Y(a)(alone[1]))}" r="1.6" fill="${colour(inks, s.slot)}" clip-path="url(#lane${a.lane})"/>`,
+        `<circle cx="${n(x)}" cy="${n(y)}" r="1.6" fill="${colour(inks, s.slot)}" clip-path="url(#lane${a.lane})"/>`,
       );
-    const d = alone ? "" : pathOf(s, X, Y(a));
     if (d)
       out.push(
         `<path d="${d}" fill="none" stroke="${colour(inks, s.slot)}" stroke-width="1.5" stroke-linejoin="round"${dashAttr(s.dash)} clip-path="url(#lane${a.lane})"/>`,
@@ -269,41 +268,55 @@ function axisInk(fig: SvgFigure, axis: number, inks: SvgInks): string {
   return s ? colour(inks, s.slot) : inks.muted;
 }
 
-/** A series' point when it has only one (a run's first sample, which makes no line): drawn as a dot, as the plot does. */
-function onePoint(s: SvgSeries): [number, number] | null {
-  let one: [number, number] | null = null;
-  for (let i = 0; i < s.x.length; i++) {
-    if (!Number.isFinite(s.x[i]) || !Number.isFinite(s.y[i])) continue;
-    if (one && (s.x[i] !== one[0] || s.y[i] !== one[1])) return null;
-    one = [s.x[i], s.y[i]];
-  }
-  return one && s.stairs && s.until !== undefined && s.until > one[0] ? null : one;
-}
-
-/** A series as path data: a NaN (or a point off a finite scale) breaks the line; stairs hold each value. */
-function pathOf(s: SvgSeries, X: (x: number) => number, Y: (y: number) => number): string {
+/** A series as path data, a NaN (or a point off a finite scale) breaking the line and stairs holding each value; and
+ * the points that stand alone (a run's first sample, or one between two gaps), which make no line and are dots. */
+function pathOf(s: SvgSeries, X: (x: number) => number, Y: (y: number) => number) {
   const parts: string[] = [];
+  const dots: [number, number][] = [];
   let pen = false;
   let lastY = 0;
+  /** The run since the last gap: where it begins in `parts`, its first point, and whether it left that. */
+  let from = 0;
+  let only: [number, number] = [0, 0];
+  let alone = true;
+  const ended = () => {
+    if (pen && alone) {
+      parts.length = from;
+      dots.push(only);
+    }
+    pen = false;
+  };
   for (let i = 0; i < s.x.length; i++) {
     const x = s.x[i],
       y = s.y[i];
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      if (pen && s.stairs) parts.push(`H${n(X(x))}`);
-      pen = false;
+      if (pen && s.stairs && Number.isFinite(X(x))) {
+        parts.push(`H${n(X(x))}`);
+        alone &&= X(x) === only[0];
+      }
+      ended();
       continue;
     }
     const px = X(x),
       py = Y(y);
-    if (!pen) parts.push(`M${n(px)} ${n(py)}`);
-    else if (s.stairs) parts.push(`H${n(px)}V${n(py)}`);
-    else parts.push(`L${n(px)} ${n(py)}`);
+    if (!pen) {
+      from = parts.length;
+      only = [px, py];
+      alone = true;
+      parts.push(`M${n(px)} ${n(py)}`);
+    } else {
+      parts.push(s.stairs ? `H${n(px)}V${n(py)}` : `L${n(px)} ${n(py)}`);
+      alone &&= px === only[0] && py === only[1];
+    }
     pen = true;
     lastY = py;
   }
-  if (pen && s.stairs && s.until !== undefined && s.x.length && s.until > s.x[s.x.length - 1])
+  if (pen && s.stairs && s.until !== undefined && s.x.length && s.until > s.x[s.x.length - 1]) {
     parts.push(`H${n(X(s.until))}V${n(lastY)}`);
-  return parts.join("");
+    alone = false;
+  }
+  ended();
+  return { d: parts.join(""), dots };
 }
 
 /** A value range with room above and below (8 %); a flat one ±1, or ±10 % of it. */

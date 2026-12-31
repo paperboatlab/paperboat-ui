@@ -3,6 +3,7 @@ import { seriesColor, token } from "../theme/drawTokens.ts";
 import type uPlot from "uplot";
 import { nearestSample, sampleSeriesAtX } from "./core/interact.ts";
 import { sampleColormap } from "./colormaps.ts";
+import { runs } from "./gaps.ts";
 
 export type NumericArray = ArrayLike<number>;
 
@@ -318,20 +319,28 @@ function strokePolyline(
   ctx.lineJoin = "round";
   ctx.beginPath();
   let pen = false;
-  /** The first point, and whether the line left it: a point alone has no line, and is a dot. */
+  /** The first point since the last gap, and whether the line left it: a point alone (the only one, or one between two
+   * gaps) has no line, and is a dot. */
   let only: [number, number] | null = null;
   let alone = true;
+  const dots: [number, number][] = [];
+  const ended = () => {
+    if (only && alone) dots.push(only);
+    only = null;
+    alone = true;
+    pen = false;
+  };
   for (let i = 0; i < n; i++) {
     const xv = x[i],
       yv = y[i];
     if (!Number.isFinite(xv) || !Number.isFinite(yv)) {
-      pen = false;
+      ended();
       continue;
     }
     const px = u.valToPos(xv, "x", true);
     const py = u.valToPos(yv, yScale, true);
     if (!Number.isFinite(px) || !Number.isFinite(py)) {
-      pen = false;
+      ended();
       continue;
     }
     if (!only) only = [px, py];
@@ -341,12 +350,15 @@ function strokePolyline(
       pen = true;
     } else ctx.lineTo(px, py);
   }
+  ended();
   ctx.stroke();
-  if (only && alone && linestyle !== "none") {
+  if (linestyle !== "none") {
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(only[0], only[1], 2.5 * r, 0, 2 * Math.PI);
-    ctx.fill();
+    for (const [px, py] of dots) {
+      ctx.beginPath();
+      ctx.arc(px, py, 2.5 * r, 0, 2 * Math.PI);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -840,6 +852,15 @@ export function drawPlotLayers(
             ctx.moveTo(x0, y0);
             ctx.lineTo(x1, y1);
             ctx.stroke();
+          }
+          // a point between two gaps has no segment
+          const there = (i: number) => i < n && Number.isFinite(layer.x[i]) && Number.isFinite(layer.y[i]);
+          for (const [from, to] of runs(n, there)) {
+            if (to - from > 1) continue;
+            ctx.fillStyle = layer.colors[from] ?? layer.color ?? first;
+            ctx.beginPath();
+            ctx.arc(u.valToPos(layer.x[from], "x", true), u.valToPos(layer.y[from], ys, true), 2.5 * r, 0, 2 * Math.PI);
+            ctx.fill();
           }
           ctx.restore();
         } else {

@@ -151,17 +151,26 @@ export function Plot2D({
     return visible.map((s, index) => {
       const x: number[] = [],
         y: number[] = [];
-      const sec = !!s.secondaryY;
+      const positive = s.secondaryY ? y2Log : yLog;
+      // what the axes can show: no NaN or ±Inf, and on a log axis nothing of zero or less
+      const there = (i: number) =>
+        Number.isFinite(s.x[i]) && Number.isFinite(s.y[i]) && !(xLog && s.x[i] <= 0) && !(positive && s.y[i] <= 0);
+      let missing = false,
+        broken = false;
       for (let i = 0; i < s.x.length; i++) {
-        const xv = s.x[i],
-          yv = s.y[i];
-        if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
-        if (xLog && xv <= 0) continue;
-        if ((sec ? y2Log : yLog) && yv <= 0) continue;
-        x.push(xv);
-        y.push(yv);
+        if (!there(i)) {
+          missing = true;
+          continue;
+        }
+        if (missing && x.length) broken = true;
+        missing = false;
+        x.push(s.x[i]);
+        y.push(s.y[i]);
       }
-      return { ...s, x, y, label: labels[index] };
+      const line = broken
+        ? { t: Array.from(s.x), v: Array.from(s.y, (v, i) => (there(i) ? v : Number.NaN)) }
+        : undefined;
+      return { ...s, x, y, line, label: labels[index] };
     });
   }, [visible, labels, axes?.xscale, axes?.yscale, axes?.y2scale]);
 
@@ -391,7 +400,7 @@ export function Plot2D({
             held.current,
             tile,
           ),
-      series: plotSeries(input, hiddenSeriesRef.current, root.current),
+      series: plotSeries(input, hiddenSeriesRef.current, root.current, () => inputRef.current),
       select: { show: interactive, left: 0, top: 0, width: 0, height: 0 },
       cursor: interactive ? cursorBind(() => toolRef.current === "zoom") : { show: false },
       plugins: [sharpCanvas()],
@@ -615,8 +624,8 @@ export function Plot2D({
         color: resolveColor(s.color, seriesColor(idx, root.current)),
         hidden: hiddenSet.has(`s:${idx}`),
         y2: s.secondaryY,
-        yA: sampleSeriesAtX(s.x, s.y, xA),
-        yB: sampleSeriesAtX(s.x, s.y, xB),
+        yA: sampleSeriesAtX(s.line?.t ?? s.x, s.line?.v ?? s.y, xA),
+        yB: sampleSeriesAtX(s.line?.t ?? s.x, s.line?.v ?? s.y, xB),
       }))
       .filter((s) => !s.hidden);
     const fromLayers = sampleLayersAtX(layers, hiddenLayers, xA, xB, root.current);

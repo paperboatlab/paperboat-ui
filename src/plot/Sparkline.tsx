@@ -1,5 +1,7 @@
 // A sparkline: a small, axis-free trace for a card, a gutter or a glance. The Scope is the
 // full instrument; this is the shared minimum every app can draw without pulling uPlot.
+import { runs } from "./gaps.ts";
+
 export type SparklineProps = {
   values: readonly number[];
   width?: number;
@@ -22,21 +24,26 @@ export function Sparkline({
 }: SparklineProps) {
   if (values.length === 0)
     return <svg className={className} width={width} height={height} role="img" aria-label={label ?? "sparkline"} />;
+  const there = (i: number) => Number.isFinite(values[i]);
   let lo = Infinity,
     hi = -Infinity;
-  for (const v of values) {
-    if (v < lo) lo = v;
-    if (v > hi) hi = v;
+  for (let i = 0; i < values.length; i++) {
+    if (!there(i)) continue;
+    if (values[i] < lo) lo = values[i];
+    if (values[i] > hi) hi = values[i];
   }
   const span = hi - lo || 1;
   const pad = 1;
-  const points = values
-    .map((v, i) => {
-      const x = pad + (i / Math.max(1, values.length - 1)) * (width - pad * 2);
-      const y = height - pad - ((v - lo) / span) * (height - pad * 2);
-      return `${x.toFixed(2)},${y.toFixed(2)}`;
-    })
-    .join(" ");
+  const x = (i: number) => pad + (i / Math.max(1, values.length - 1)) * (width - pad * 2);
+  // a line of its own for each run between the gaps
+  const lines = runs(values.length, there).map(([from, to]) => {
+    const points = values
+      .slice(from, to)
+      .map((v, i) => `${x(from + i).toFixed(2)},${(height - pad - ((v - lo) / span) * (height - pad * 2)).toFixed(2)}`)
+      .join(" ");
+    // a value alone has no line: named twice, a line of no length, which its round caps draw as a dot
+    return { from, to, lone: to - from === 1, points: to - from === 1 ? `${points} ${points}` : points };
+  });
   return (
     <svg
       className={className}
@@ -46,14 +53,26 @@ export function Sparkline({
       role="img"
       aria-label={label ?? "sparkline"}
     >
-      {fill && (
-        <polygon
-          points={`${pad},${height - pad} ${points} ${width - pad},${height - pad}`}
-          fill={color}
-          opacity={0.14}
+      {fill &&
+        lines.map((l) => (
+          <polygon
+            key={l.from}
+            points={`${x(l.from)},${height - pad} ${l.points} ${x(l.to - 1)},${height - pad}`}
+            fill={color}
+            opacity={0.14}
+          />
+        ))}
+      {lines.map((l) => (
+        <polyline
+          key={l.from}
+          points={l.points}
+          fill="none"
+          stroke={color}
+          strokeWidth={l.lone ? 3 : 1.2}
+          strokeLinecap={l.lone ? "round" : undefined}
+          vectorEffect="non-scaling-stroke"
         />
-      )}
-      <polyline points={points} fill="none" stroke={color} strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
+      ))}
     </svg>
   );
 }

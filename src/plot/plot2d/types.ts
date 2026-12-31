@@ -121,8 +121,9 @@ export type Plot2DProps = {
   onViewChange?: (view: PlotViewState) => void;
 };
 
-/** A curve as Plot2D draws it: its finite points only (and only positive ones on a log axis), its legend label. */
-export type Plot2DInput = PlotSeries & { x: number[]; y: number[]; label: string };
+/** A curve as Plot2D draws it: its finite points only (and only positive ones on a log axis), its legend label. Where a
+ * value between two of them is not there, `line` is the curve as it came, NaN for each such one: its line has gaps. */
+export type Plot2DInput = PlotSeries & { x: number[]; y: number[]; label: string; line?: { t: number[]; v: number[] } };
 
 /** The point under the pointer, or a pinned one: where it is, and the curve or layer point it snapped to. */
 export type HoverReadout = {
