@@ -2,6 +2,7 @@
 // whatever the chunks they come in; cells quoted only when they must be; a row cut short dropped while writing.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CsvParser, csvCell, csvFileRows, csvLine, parseCsv } from "../../src/pbr/csv.ts";
 import { Sha256, sha256Hex } from "../../src/pbr/sha256.ts";
@@ -139,6 +140,28 @@ test("a file's last line needs no newline, and the spaces round a cell go, quote
 test("a file's quote out of place is refused, naming the line", () => {
   for (const text of ['t,x\n0,6"\n', 't,x\n0,"a"b\n', 't,x\n0,"a" "b"\n', 't,x\n0,"a\n'])
     assert.throws(() => rows(text), { name: "PbrError", reason: "csv", message: /line [23]/ } as object, text);
+});
+
+test("a CSV Articula writes: each heading of a matrix's element is one cell", () => {
+  // `articula simulate --csv` of a 2 by 2 matrix `R` that turns a vector `x` by an angle `phi`, byte for byte
+  const read = [
+    ...csvFileRows(readFileSync(new URL("../fixtures/import/articula-matrix.csv", import.meta.url), "utf8")),
+  ];
+  const [head, ...data] = read.map((r) => r.cells);
+  assert.deepEqual(head, [
+    "t (s)",
+    "R[1,1]",
+    "R[1,2]",
+    "R[2,1]",
+    "R[2,2]",
+    "der(phi) (Hz)",
+    "phi (rad)",
+    "x[1] (m)",
+    "x[2] (m)",
+  ]);
+  assert.equal(data.length, 22);
+  for (const cells of data) assert.equal(cells.length, head!.length);
+  assert.equal(read.at(-1)!.line, 23);
 });
 
 test("a file is read no further than it is asked for", () => {
