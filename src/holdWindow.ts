@@ -9,6 +9,16 @@
 
 type Held = { paperboatWindows?: number };
 
+const countListeners = new Set<() => void>();
+
+/** Calls `fn` when the server reports how many windows are on it. Returns unsubscribe. */
+export function onWindowCount(fn: () => void): () => void {
+  countListeners.add(fn);
+  return () => {
+    countListeners.delete(fn);
+  };
+}
+
 /** Whether the server has said that closing this window would close the last one on it. Never for a shared hub's
  *  guest, or with a development server: neither says how many there are. */
 export const lastWindow = () => ((globalThis as Held).paperboatWindows ?? Infinity) <= 1;
@@ -35,7 +45,10 @@ export function holdWindow(): void {
   const path = `${base}/__paperboat/window?page=${Math.random().toString(36).slice(2)}&tab=${tabName()}`;
   const heard = (said: unknown) => {
     const windows = (said as { windows?: unknown } | undefined)?.windows;
-    if (typeof windows === "number") (globalThis as Held).paperboatWindows = windows;
+    if (typeof windows !== "number") return;
+    const prev = (globalThis as Held).paperboatWindows;
+    (globalThis as Held).paperboatWindows = windows;
+    if (prev !== windows) for (const fn of countListeners) fn();
   };
   let up = false;
   let leaving = false;
