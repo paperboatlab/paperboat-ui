@@ -75,7 +75,7 @@ export function dismissOnPress(open: readonly DismissLayer[], target: EventTarge
 
 /** The layer Escape closes: only the topmost, never a dialog under it. Escape in a field whose list is open
  *  (a combobox, `aria-expanded`) is the field's: it closes that list, and the surface stays. So is the one in a find
- *  field with words in it (FindField, `data-takes-escape`): it takes them out. */
+ *  field with typed words in it (FindField, `data-takes-escape`): it takes them out. */
 export function dismissOnEscape(open: readonly DismissLayer[], target: EventTarget | null = null): number | undefined {
   const t = target as Element | null;
   if (t?.getAttribute?.("aria-autocomplete") && t.getAttribute("aria-expanded") === "true") return undefined;
