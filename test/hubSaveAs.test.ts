@@ -134,3 +134,46 @@ test("it opens in the folder the app names, and at the top when that folder is g
   assert.deepEqual(await opened("flows/gone", "energy"), ["Furuta Lab /", undefined, "Save", "energy.psf"]);
   assert.deepEqual(await opened(undefined, "energy"), ["Furuta Lab /", undefined, "Save", "energy.psf"]);
 });
+
+test("a file with no ending is saved under the name typed, and never over a folder", async () => {
+  const saved: string[] = [];
+  const root = createRoot(document.getElementById("r")!);
+  const list = async () => [
+    { path: "LICENSE", name: "LICENSE", kind: "file", depth: 0 },
+    { path: "docs", name: "docs", kind: "folder", depth: 0 },
+  ];
+  await act(async () =>
+    root.render(
+      h(SaveFile, {
+        what: "the file",
+        types: [""],
+        hub: { id: "lab", name: "Furuta Lab", path: "/lab", place: "local" },
+        list,
+        name: "LICENSE",
+        onSave: (p: string) => saved.push(p),
+        onClose() {},
+      }),
+    ),
+  );
+  const type = async (value: string) => {
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="File name"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+  };
+  const key = () =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+      /^(Save|Replace)$/.test(b.textContent?.trim() ?? ""),
+    )!;
+  assert.equal(document.querySelector(".tag")?.textContent, undefined, "no type to show");
+  await type("COPYING");
+  assert.equal(key().textContent, "Save");
+  await act(async () => key().click());
+  await type("docs");
+  assert.ok(key().disabled, "a folder's name");
+  assert.match(document.body.textContent!, /docs is a folder there/);
+  assert.equal(key().textContent, "Save");
+  assert.deepEqual(saved, ["COPYING"]);
+  await act(async () => root.unmount());
+});

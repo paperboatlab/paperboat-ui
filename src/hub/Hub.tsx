@@ -370,15 +370,22 @@ function Pick({
     };
   }, [hub.id]);
 
-  const ext = types.map((t) => `.${t}`).join(" · ");
+  const ext = types
+    .filter(Boolean)
+    .map((t) => `.${t}`)
+    .join(" · ");
   const rows = entries ? pickable(entries, types, all === "all", find) : [];
   // saving: the folder of the picked row, and the file name with the app's first type
   const at = (n: string) => (folder ? `${folder}/${n}` : n);
   const there = (n: string) => !!entries?.some((e) => e.path === at(n));
   const fileName = saveName(name, types, there);
   const target = fileName && at(fileName);
-  const taken = !!target && there(fileName);
-  const ok = save ? !!fileName && !/[\\/]/.test(name) : !!sel && sel.kind === "file" && opens(sel.name, types);
+  // a folder's name is no file's to replace (a name with no ending may be one)
+  const folderName = !!target && !!entries?.some((e) => e.kind === "folder" && e.path === target);
+  const taken = !!target && !folderName && there(fileName);
+  const ok = save
+    ? !!fileName && !folderName && !/[\\/]/.test(name)
+    : !!sel && sel.kind === "file" && opens(sel.name, types);
   const done = () => {
     if (!ok) return;
     if (save) rest.onSave?.(target);
@@ -421,9 +428,11 @@ function Pick({
       }
       foot={
         save &&
-        (taken
-          ? `${fileName} is there: saving replaces it (the old one stays in the history)`
-          : `Saves into ${hub.name}; Malachite keeps the history`)
+        (folderName
+          ? `${fileName} is a folder there`
+          : taken
+            ? `${fileName} is there: saving replaces it (the old one stays in the history)`
+            : `Saves into ${hub.name}; Malachite keeps the history`)
       }
     >
       <DialogWork>
