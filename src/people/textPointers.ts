@@ -4,6 +4,8 @@ import { advance, type Motion, namePositions, still, type Target } from "./textP
 export type TextPointer = {
   id: string;
   name: string;
+  /** The name stands elsewhere (at the caret of what they have marked): this pointer is a dot alone. */
+  quiet?: boolean;
   color: string;
   pos: number;
   edge: { left: number; top: number; bottom: number };
@@ -189,7 +191,7 @@ export function textPointers(
       bottom: (bounds.bottom - area.top) / scale,
     };
     const measuredRows = new Map<number, ReturnType<typeof nearby>>();
-    for (const { id, name, color, pos, edge } of points) {
+    for (const { id, name, quiet, color, pos, edge } of points) {
       const mid = (edge.top + edge.bottom) / 2;
       if (
         !area.width ||
@@ -225,6 +227,7 @@ export function textPointers(
       dot.style.color = color;
       dot.style.height = dot.style.width = `${diameter}px`;
       label.textContent = name;
+      label.hidden = !!quiet;
       const size = label.getBoundingClientRect();
       if (!old) sizes.observe(label, { box: "border-box" });
       let motion = old?.motion ?? still(target, time);

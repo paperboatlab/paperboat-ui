@@ -212,6 +212,7 @@ export * from "./transfer/transferModel.ts";
 export { applyScale, isScale, pageZoom, placeIn, SCALES, useScale, type Placed, type Scale } from "./theme/scale.ts";
 export { useDismiss, useFocusReturn } from "./dialogs/dismiss.tsx";
 export { useInWindow } from "./dialogs/inWindow.ts";
+export { tickets, useTickets } from "./hooks/useTickets.ts";
 export { dialogOpen } from "./dialogs/modal.ts";
 export * from "./commands/commands.ts";
 export { oneRowPerId, type RowWords } from "./commands/commandWords.ts";
@@ -219,6 +220,7 @@ export { commandItems, exampleFooter, firstSteps, type CommandItemsOptions } fro
 export type { ListRow, Use } from "./commands/listItems.ts";
 export { usePaperboatRows, type PaperboatRowsOptions } from "./commands/usePaperboatRows.ts";
 export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
+export type { HeldKeys } from "./menus/holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands/commands.ts";
 export { download } from "./controls/download.ts";
@@ -239,6 +241,8 @@ export {
   type ExampleOfferProps,
   type ExampleOfferStep,
 } from "./offers/ExampleOffer.tsx";
+export { AppOffer } from "./offers/AppOffer.tsx";
+export { appOffer, type NeedsApp } from "./offers/appOfferModel.ts";
 export { OfferAdds, PackageOffer, type OfferRow } from "./offers/PackageOffer.tsx";
 export {
   copyExampleTo,

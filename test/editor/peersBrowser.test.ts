@@ -50,9 +50,30 @@ test("another's caret, selection, pointer and name follow the text through wrapp
     assert.equal(await page.ev(`${seen("pb-text-peer-caret")}.dataset.name`), "Rae");
     assert.equal(await page.ev(`window.people[1].map((p) => p.name).join()`), "Rae");
 
-    // the name lies over the line above: it goes once their caret has stood a while, and this pointer brings it back
+    // text they have marked has one name, at its caret: it stays there, and their pointer has none
     const name = `getComputedStyle(${seen("pb-text-peer-caret")}, "::after").visibility`;
-    assert.equal(await page.ev(name), "visible", "the name, as the caret comes");
+    const written = `getComputedStyle(${seen("pb-pointer-name")}).display !== "none"`;
+    const point = async (pos: number) => {
+      const on = await page.ev<{ x: number; y: number }>(
+        `(() => { const at = window.at(0, ${pos}); return { x: at.left + 1, y: (at.top + at.bottom) / 2 }; })()`,
+      );
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...on, pointerType: "mouse" });
+      assert.ok(
+        await page.until(`(() => {
+          const r = ${seen("peer-pointer")}?.getBoundingClientRect(), at = window.at(1, ${pos});
+          return !!r && Math.abs(r.left + r.width / 2 - at.left) < 4 && Math.abs(r.top - at.bottom) < 3;
+        })()`),
+        "the pointer under the same character",
+      );
+    };
+    await point(115); // the other end of the mark
+    assert.equal(await page.ev(written), false, "no second name at the pointer");
+    await page.ev("new Promise((r) => setTimeout(r, 3600))");
+    assert.equal(await page.ev(name), "visible", "the name stays while the text is marked");
+
+    // with a caret alone the name lies over the line above only for a while, and this pointer brings it back
+    await page.ev("window.views[0].dispatch({ selection: { anchor: window.start + 113 } })");
+    assert.ok(await page.until(`!${seen("pb-text-peer-selection")}`), "nothing marked");
     assert.ok(await page.until(`${name} === "hidden"`, 60), "gone once the caret stands");
     const on = await page.ev<{ x: number; y: number }>(
       `(() => { const r = ${seen("pb-text-peer-caret")}.getBoundingClientRect(); return { x: r.left + 1, y: r.top + r.height / 2 }; })()`,
@@ -62,17 +83,8 @@ test("another's caret, selection, pointer and name follow the text through wrapp
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 500, pointerType: "mouse" });
     assert.ok(await page.until(`${name} === "hidden"`), "and gone as the pointer leaves");
 
-    const { x, y } = await page.ev<{ x: number; y: number }>(
-      `(() => { const at = window.at(0, 115); return { x: at.left + 1, y: (at.top + at.bottom) / 2 }; })()`,
-    );
-    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, pointerType: "mouse" });
-    assert.ok(
-      await page.until(`(() => {
-        const r = ${seen("peer-pointer")}?.getBoundingClientRect(), at = window.at(1, 115);
-        return !!r && Math.abs(r.left + r.width / 2 - at.left) < 4 && Math.abs(r.top - at.bottom) < 3;
-      })()`),
-      "the pointer under the same character",
-    );
+    await point(115);
+    assert.equal(await page.ev(written), true, "with nothing marked the pointer says whose it is");
     assert.equal(await page.ev(`${seen("peer-pointer")}.dataset.name`), "Rae");
 
     // this window's own typing above moves what it shows, before anything new arrives

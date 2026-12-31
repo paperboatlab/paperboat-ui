@@ -179,6 +179,11 @@ help id), and `offerExample` takes an example as `exampleCommands` gives it. `co
 opened from, else one the system picks, else one the app asks for, and it says how the copy went. An app that copies
 into a shared hub for a guest says it with `exampleCopied(name, path, "hub")` and `exampleNotCopied`.
 
+`AppOffer` is the offer of an example's app: an example that opens with a newer version of an app fails to open with
+`needs_app` (`appOffer` reads it), and this says so in one sentence with one key, "Install and open" or "Update and
+open". Where that version wants a newer Paperboat, the key is `paperboatKey` and goes to Paperboat's update. A `guest`
+of a shared hub reads that the host has to, with only Close. `leaves` is what the update would leave waiting.
+
 ## Screenshot and annotate
 
 The kit holds the whole of Screenshot and annotate (View menu, Ctrl K): the capture dialog, the browser's capture, the annotate

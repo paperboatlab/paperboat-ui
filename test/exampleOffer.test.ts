@@ -23,7 +23,7 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/example-offer-test.mjs");
 await build({
   stdin: {
-    contents: `export { ExampleBanner, ExampleOffer, PackageOffer, usePaperboatRows } from "./src/index.ts";
+    contents: `export { AppOffer, ExampleBanner, ExampleOffer, PackageOffer, usePaperboatRows } from "./src/index.ts";
       export { useInstallOffer } from "./src/offers/InstallOffer.tsx";`,
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
@@ -36,7 +36,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { ExampleBanner, ExampleOffer, PackageOffer, useInstallOffer, usePaperboatRows } = await import(
+const { AppOffer, ExampleBanner, ExampleOffer, PackageOffer, useInstallOffer, usePaperboatRows } = await import(
   pathToFileURL(out).href
 );
 const { act, createElement: h } = await import("react");
@@ -384,4 +384,23 @@ test("a package offer, boxed (Articula's MSL offer): rows removed and added in m
   await click(keys[0]);
   assert.deepEqual(said, ["ok", "no"]);
   await act(async () => root.unmount());
+});
+
+test("an example's app (AppOffer): one key, then the leaves of an update; a guest has only Close", async () => {
+  const needs = { app: "rig", label: "Rig", needed: "0.2.0", have: "0.1.0", action: "update", example: "Motor rig" };
+  const pressed: string[] = [];
+  const on = { onOk: () => pressed.push("ok"), onClose: () => pressed.push("close") };
+  const owner = await render(h(AppOffer, { needs, leaves: "duck would wait", ...on }));
+  assert.equal(owner.host.querySelector(".dialog h2")?.textContent, "Update Rig?");
+  assert.match(owner.host.querySelector(".dialog")!.textContent!, /you have 0\.1\.0\..*duck would wait/s);
+  await owner.click(owner.host.querySelector(".key.primary")!);
+  assert.deepEqual(pressed, ["ok"]);
+  await act(async () => owner.root.unmount());
+
+  const guest = await render(h(AppOffer, { needs, leaves: "duck would wait", guest: true, ...on }));
+  const text = guest.host.querySelector(".dialog")!.textContent!;
+  assert.match(text, /The host has to update it\./);
+  assert.doesNotMatch(text, /duck would wait/);
+  assert.equal(guest.host.querySelectorAll(".dialog-actions .key, .dialog .key").length, 1);
+  await act(async () => guest.root.unmount());
 });

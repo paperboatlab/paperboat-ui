@@ -133,6 +133,33 @@ test("the notice: one key per state; Details only on a refusal; × hides it", as
   await n.done();
 });
 
+test("the notice for a shared hub's guest: no key gets anything, and the row says the host has to", async () => {
+  const n = await mount(NeedsNotice, {
+    title: "t",
+    needs: [
+      need({ install: control }),
+      need({
+        name: "ibpsa",
+        state: "old",
+        have: "2.1.0",
+        install: { package: "ibpsa", version: "3.0.1", update: true },
+      }),
+      need({ name: "vision", state: "unknown" }),
+    ],
+    guest: true,
+    onInstall: () => {},
+    onInstallAll: () => {},
+    onFind: () => {},
+    onHide: () => {},
+  });
+  assert.equal(n.host.querySelectorAll(".needs-row button").length, 0);
+  assert.equal(n.key("Install all"), undefined);
+  assert.match(n.host.textContent!, /isn't installed\. The host has to install it\./);
+  assert.match(n.host.textContent!, /you have 2\.1\.0, older\. The host has to update it\./);
+  assert.ok(n.host.querySelector('button[aria-label="Hide until the file opens again"]'), "hiding is theirs");
+  await n.done();
+});
+
 test("the notice: nothing while every need is met, and the name column one width (the words line up)", async () => {
   const n = await mount(NeedsNotice, {
     title: "t",

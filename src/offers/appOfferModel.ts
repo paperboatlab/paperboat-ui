@@ -1,0 +1,68 @@
+// What AppOffer says (paperboat#1254): an example names the versions of its app it opens with, and opening it where that
+// app isn't there, or is older, fails with `needs_app`. Read here and put in words.
+
+/** `paperboat example open <id> --json`'s `needs_app`. */
+export type NeedsApp = {
+  app: string;
+  /** The app's name on screen: "Simplicial". */
+  label: string;
+  /** The lowest version the example opens with, "" when any does. */
+  needed: string;
+  /** The version here, "" when the app isn't installed. */
+  have: string;
+  action: "install" | "update";
+  /** The example's name: "Rover lander". */
+  example: string;
+  /** Paperboat has to be updated to this version first. */
+  paperboat?: string;
+};
+
+/** The offer a failed `example open --json` carries when its app isn't here or is older (`needs_app`), or none. */
+export function appOffer(extra: unknown): NeedsApp | undefined {
+  const n = extra && typeof extra === "object" ? (extra as { needs_app?: unknown }).needs_app : undefined;
+  if (!n || typeof n !== "object") return undefined;
+  const { app, label, needed, have, action, example, paperboat } = n as Record<string, unknown>;
+  if (typeof app !== "string" || typeof example !== "string") return undefined;
+  if (action !== "install" && action !== "update") return undefined;
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    app,
+    label: text(label) || app,
+    needed: text(needed),
+    have: text(have),
+    action,
+    example,
+    ...(text(paperboat) ? { paperboat: text(paperboat) } : {}),
+  };
+}
+
+/** The offer's title, its sentence and its primary key: none where there is nothing to press, only Close. */
+export function appOfferWords(
+  n: NeedsApp,
+  { guest = false, paperboatKey }: { guest?: boolean; paperboatKey?: string } = {},
+): { title: string; text: string; ok?: string } {
+  const opens = `${n.example} opens with ${n.needed ? `${n.label} ${n.needed}` : n.label}`,
+    install = n.action === "install";
+  if (n.paperboat) {
+    const needs = `${opens}, which needs Paperboat ${n.paperboat}.`;
+    if (guest) return { title: "Paperboat has to be updated", text: `${needs} The host has to update it.` };
+    const title = "Update Paperboat first";
+    return paperboatKey
+      ? { title, text: needs, ok: paperboatKey }
+      : { title, text: `${needs} Update it on the computer that runs this hub.` };
+  }
+  if (guest) {
+    const there = install
+      ? ", which the computer that shares this hub doesn't have"
+      : `; the computer that shares this hub has ${n.have}`;
+    return {
+      title: install ? `${n.label} isn't installed` : `${n.label} has to be updated`,
+      text: `${opens}${there}. The host has to ${n.action} it.`,
+    };
+  }
+  return {
+    title: `${install ? "Install" : "Update"} ${n.label}?`,
+    text: install ? `${opens}, which you don't have.` : `${opens}; you have ${n.have}.`,
+    ok: install ? "Install and open" : "Update and open",
+  };
+}

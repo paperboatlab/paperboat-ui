@@ -25,6 +25,12 @@ test("what a need is: its name and range; a hub's own package at its exact versi
 
 test("a need in words, by state: the install known to fit, or why none is offered", () => {
   assert.equal(needWords(row({ install: control })), "isn't installed: package control 0.3.1 fits");
+  // a shared hub's guest may not install: the row says who has to
+  assert.equal(needWords(row({ install: control }), true), "isn't installed. The host has to install it.");
+  assert.equal(
+    needWords(row({ state: "old", have: "0.2.0", install: control }), true),
+    "you have 0.2.0, older. The host has to update it.",
+  );
   assert.equal(
     needWords(
       row({

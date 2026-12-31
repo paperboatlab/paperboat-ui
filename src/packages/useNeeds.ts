@@ -2,9 +2,20 @@
 // what is checked (a file, a hub); the app's `check` gives its rows (`paperboat package check` and its words) and its
 // `install` runs one; the hook holds the rows per key, runs the installs one after another with each row's work
 // (installing, its line, done, refused in `refusedWork`'s words), keeps that work across a check, checks again, and
-// hides. Articula's useModelNeeds, Simplicial's checkFile and installNeeds, and Malachite's installNeed, once.
-import { useCallback, useRef, useState } from "react";
-import { installName, keepWork, needShown, refusedWork, type NeedRow } from "./needs.ts";
+// hides. Where an install would update other things too (its dry run, `plan`), they are asked about first, in one dialog.
+// Articula's useModelNeeds, Simplicial's checkFile and installNeeds, and Malachite's installNeed, once.
+import { createElement, type ReactNode, useCallback, useRef, useState } from "react";
+import { PackageOffer } from "../offers/PackageOffer.tsx";
+import {
+  installName,
+  keepWork,
+  mergedChanges,
+  needShown,
+  planChanges,
+  type PlanChanges,
+  refusedWork,
+  type NeedRow,
+} from "./needs.ts";
 
 /** What the app does for the hook. */
 export type NeedsCalls<T extends NeedRow, C> = {
@@ -13,12 +24,17 @@ export type NeedsCalls<T extends NeedRow, C> = {
   check: (key: string, ctx: C) => Promise<T[] | null>;
   /** One row's install, to its end; a refusal throws the CLI's words. `line` says its latest line ("installing control
    *  0.3.1: <line>"), `say` a row's words in full while it goes on (Articula's "installed 2.0 · loading IBPSA…").
+   *  `apps` (with `plan`) are the apps to update before it, as the person agreed.
    *  Returns the done row's words ("installed 0.3.1" by default), or false: nothing was installed and the row is as it
    *  was (a question asked again elsewhere). */
   install: (
     row: T,
-    work: { line: (line: string) => void; say: (text: string) => void },
+    work: { line: (line: string) => void; say: (text: string) => void; apps: string[] },
   ) => Promise<string | false | void>;
+  /** A row's install's dry run: where it would update other things, they are asked about first (`offer`). */
+  plan?: (row: T) => Promise<unknown>;
+  /** The key that goes to Paperboat's update, where an app wants a newer Paperboat first; none: the install says why. */
+  paperboat?: { key: string; run: () => void };
   /** After installs of which one went in: by default the key is checked again 1.5 s later (the ticks a moment, then a
    *  met row goes, and the notice once all are). Simplicial restarts its station instead. */
   after?: (key: string, ctx: C) => void;
@@ -46,6 +62,8 @@ export type Needs<T extends NeedRow, C> = {
   install: (key: string, rows: T[]) => Promise<boolean>;
   /** Hide a key's notice until it is asked again. */
   hide: (key: string) => void;
+  /** The dialog asking about what an install would update, while one is asked: the app draws it. */
+  offer: ReactNode;
 };
 
 export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, C>): Needs<T, C> {
@@ -120,8 +138,37 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
           : { ...e, rows: e.rows.map((r) => (r.kind === row.kind && r.name === row.name ? { ...r, work } : r)) },
       ),
     );
+  // what the installs would update besides, asked once, before the first of them
+  const [asked, setAsked] = useState<{ rows: T[]; changes: PlanChanges } | null>(null);
+  const open = useRef<(yes: boolean) => void>(undefined);
+  const answer = (yes: boolean) => {
+    const was = open.current;
+    open.current = undefined;
+    setAsked(null);
+    was?.(yes);
+  };
+  /** The apps to update before these installs; null: the person said no. */
+  const agreed = async (key: string, rows: T[]): Promise<string[] | null> => {
+    const { plan } = callsNow.current;
+    if (!plan) return [];
+    const before = rows.map((r) => r.work);
+    for (const r of rows) setWork(key, r, { state: "working", text: "checking what it needs…" });
+    const changes = mergedChanges(
+      await Promise.all(rows.map((r) => plan(r).then(planChanges, () => planChanges(null)))),
+    );
+    rows.forEach((r, i) => setWork(key, r, before[i]));
+    if (!changes.rows.length) return [];
+    answer(false); // one question at a time: an earlier one still open is a no
+    const yes = await new Promise<boolean>((done) => {
+      open.current = done;
+      setAsked({ rows, changes });
+    });
+    return yes ? changes.apps : null;
+  };
   const install = useCallback(
     async (key: string, rows: T[]) => {
+      const apps = await agreed(key, rows);
+      if (!apps) return false;
       let any = false;
       for (const r of rows) {
         const i = r.install!;
@@ -131,6 +178,7 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
         let done: string | false | void;
         try {
           done = await callsNow.current.install(r, {
+            apps,
             line: (line) => setWork(key, r, { state: "working", text: `${what}: ${line}` }),
             say: (text) => setWork(key, r, { state: "working", text }),
           });
@@ -156,9 +204,33 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
     [recheck],
   ); // eslint-disable-line react-hooks/exhaustive-deps
 
+  let offer: ReactNode = null;
+  if (asked) {
+    const { rows, changes } = asked;
+    const i = rows[0].install!;
+    const what = rows.length === 1 ? `${installName(i)} ${i.version}` : `${rows.length} packages`;
+    const updates = rows.every((r) => r.install!.update);
+    const later = callsNow.current.paperboat && changes.paperboat;
+    offer = createElement(PackageOffer, {
+      title: later ? "Update Paperboat first" : `${updates ? "Update" : "Install"} ${what}?`,
+      question: later
+        ? `${what} needs ${later.needs}, which needs Paperboat ${later.version}.`
+        : `${rows.length === 1 ? `${what} needs` : "They need"} newer versions of what you have.`,
+      rows: later ? [] : changes.rows,
+      rowsLabel: "What is updated",
+      ok: later ? callsNow.current.paperboat!.key : updates ? "Update" : "Install and update",
+      onOk: () => {
+        if (!later) return answer(true);
+        answer(false);
+        callsNow.current.paperboat!.run();
+      },
+      onNo: () => answer(false),
+    });
+  }
+
   const notices = entries
     .filter((e) => !e.hidden)
     .map((e) => ({ ...e, rows: needShown(e.rows) }))
     .filter((e) => e.rows.length);
-  return { entries, notices, has: (key) => live.current.has(key), ask, put, keep, recheck, install, hide };
+  return { entries, notices, has: (key) => live.current.has(key), ask, put, keep, recheck, install, hide, offer };
 }

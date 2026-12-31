@@ -43,8 +43,11 @@ const offer = (r: NeedCheck) => {
   return `package ${installName(i)} ${i.version} ${r.state === "missing" && i.package !== r.name ? "has it" : "fits"}`;
 };
 
-/** The row's words: what is wrong and the one install known to fit, else why nothing is offered. */
-export function needWords(r: NeedCheck): string {
+/** The row's words: what is wrong and the one install known to fit, else why nothing is offered. A guest of a shared
+ *  hub, who may not install, reads that the host has to, in place of the install. */
+export function needWords(r: NeedCheck, guest = false): string {
+  if (guest && r.install && r.state === "missing") return "isn't installed. The host has to install it.";
+  if (guest && r.install && r.state === "old") return `you have ${r.have}, older. The host has to update it.`;
   switch (r.state) {
     case "ok":
       return `you have ${r.have ?? ""}`.trim();
@@ -160,4 +163,42 @@ export function keepWork<T extends NeedRow>(fresh: T[], was: readonly NeedRow[])
     const w = old?.install ? old.work : undefined;
     return w && (w.state === "working" || (w.state === "failed" && r.state !== "ok")) ? { ...r, work: w } : r;
   });
+}
+
+/** What an install would change besides, by its dry run. */
+export type PlanChanges = {
+  /** What is updated with it: what, and "from → to". */
+  rows: (readonly [what: string, versions: string])[];
+  /** The apps among them, which the app's install updates first. */
+  apps: string[];
+  /** One of those apps wants a newer Paperboat first: "Simplicial 0.19.0", and that Paperboat. */
+  paperboat?: { needs: string; version: string };
+};
+
+/** `package install … --dry-run --json`'s `updates` (packages it needs newer) and `app_updates` (apps updated first).
+ *  Nothing where the plan has problems (`ok` false): the install says them. */
+export function planChanges(plan: unknown): PlanChanges {
+  const out: PlanChanges = { rows: [], apps: [] };
+  const p = (plan && typeof plan === "object" ? plan : {}) as {
+    ok?: unknown;
+    updates?: unknown;
+    app_updates?: unknown;
+  };
+  if (p.ok === false) return out;
+  const each = (v: unknown) => (Array.isArray(v) ? (v as Record<string, string>[]) : []);
+  for (const a of each(p.app_updates)) {
+    const label = a.label || a.app;
+    out.rows.push([label, `${a.from} → ${a.to}`]);
+    out.apps.push(a.app);
+    if (a.paperboat) out.paperboat ??= { needs: `${label} ${a.needed}`, version: a.paperboat };
+  }
+  for (const u of each(p.updates)) out.rows.push([u.name, `${u.from} → ${u.to}`]);
+  return out;
+}
+
+/** The changes of several installs as one question: each thing once. */
+export function mergedChanges(all: readonly PlanChanges[]): PlanChanges {
+  const rows = new Map(all.flatMap((c) => c.rows).map((r) => [r[0], r]));
+  const paperboat = all.find((c) => c.paperboat)?.paperboat;
+  return { rows: [...rows.values()], apps: [...new Set(all.flatMap((c) => c.apps))], ...(paperboat && { paperboat }) };
 }

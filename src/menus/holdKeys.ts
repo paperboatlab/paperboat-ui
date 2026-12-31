@@ -115,6 +115,11 @@ export function holdWindow(
 
 type HeldKey = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
+/** What `holdKeys` returns: the release. `taken`: a dialog that opened took the focus, and the hold ended with it. */
+export type HeldKeys = { (replay?: boolean): void; readonly taken: boolean };
+
+const DIALOG = "[role=dialog]";
+
 /**
  * Keys typed from now on are held, not heard by the page, until the returned `release` is called: with `replay` (the
  * default) they go, in order, to what has the focus then (a character is typed into it, another key is pressed on it),
@@ -122,11 +127,14 @@ type HeldKey = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "alt
  * so a hold the app forgets doesn't take the keyboard. Call it in the key's own handler (Enter on a name): that key
  * isn't held.
  *
+ * A dialog that opens and takes the focus meanwhile ends the hold too, dropping what it held: what is typed from then on
+ * is the dialog's (malachite#958). `taken` says so afterwards: what the app was about to show takes no focus then.
+ *
  * An input method can't be stopped, nor held key by key: it writes where the focus is. So the focus waits in a field of
  * the hold's own, and what is written there is held in its turn. An app that gives something the focus releases in the
  * same task, as what gets it earlier has it again only at the release.
  */
-export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean) => void {
+export function holdKeys({ ms = 3000 }: { ms?: number } = {}): HeldKeys {
   const held: (HeldKey | string)[] = [];
   const own = document.createElement("textarea");
   own.tabIndex = -1;
@@ -135,14 +143,23 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
     "position:fixed;top:40%;left:50%;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px";
   let done = false,
     back: (() => void) | undefined;
+  // the dialogs there as the hold starts, the one a name was asked in above all: it has not opened meanwhile
+  const there = new Set(document.querySelectorAll(DIALOG));
   const takeFocus = () => {
     const at = document.activeElement;
-    if (done || at === own || at?.closest("[role=dialog]")) return; // a dialog closing gives it back first
+    if (done || at === own || at?.closest(DIALOG)) return; // a dialog closing gives it back first
     back = focusOf(at);
     document.body.append(own);
     own.focus({ preventScroll: true });
   };
-  const later = (e?: Event) => e?.target !== own && setTimeout(takeFocus);
+  const later = (e?: Event) => {
+    if (e?.target === own) return;
+    const dialog = (e?.target as Element | undefined)?.closest?.(DIALOG);
+    if (dialog && !there.has(dialog)) {
+      release.taken = true;
+      release(false);
+    } else setTimeout(takeFocus);
+  };
   /** What an input method, or a list of emoji, has written until now. */
   const written = () => {
     if (own.value) held.push(own.value);
@@ -183,7 +200,7 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
   window.addEventListener("beforeinput", onInput, true);
   window.addEventListener("focusin", later, true);
   later();
-  const release = (replay = true) => {
+  const release = ((replay = true) => {
     if (done) return;
     done = true;
     clearTimeout(timer);
@@ -196,7 +213,8 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
     written();
     own.remove();
     if (replay) for (const k of held) typeof k === "string" ? give(k) : press(k);
-  };
+  }) as ((replay?: boolean) => void) & { taken: boolean };
+  release.taken = false;
   const timer = setTimeout(() => release(false), ms);
   return release;
 }
