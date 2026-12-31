@@ -1,6 +1,7 @@
 // pbrClient against a fake pbr service built from paperboat's API cases (test/fixtures/pbr/api, api.md 7): each step of
 // a case is one method's request, checked as the service would read it, and its answer read back through the method.
 // The routes no case asks for are checked against api.md in the second half.
+import "../ownFolders.ts";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFileSync, readdirSync } from "node:fs";

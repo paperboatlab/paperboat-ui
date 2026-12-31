@@ -3,6 +3,7 @@
 // reconnects to another id (its session stopped, then another server, or another Paperboat's, took the port) takes
 // nothing more from it and says so, with Reload and Close window, instead of carrying on with the old folder. Driven
 // in jsdom.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";

@@ -178,3 +178,7 @@ drive it. They skip when no Chromium is installed (`skip: NO_CHROMIUM`). `npm te
 `test/`, so a new folder of tests runs without a change to the script. CI runs them in two halves side by side
 (`TEST_SHARD=1/2 npm test` is the first). `npm run typecheck` (and so `npm run check`)
 covers `src/`, `test/`, `demo/` and `scripts/`; `test/css.d.ts` lets a test page or a demo import a stylesheet.
+
+No test runs with your own folders: every test and helper that starts something imports `test/ownFolders.ts`
+(`test/ownFolders.test.ts` fails for one that doesn't), which gives the run a `HOME`, a Paperboat home and runtime
+folders of its own where they would be yours.

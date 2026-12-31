@@ -3,6 +3,7 @@
 // refusals and what they ask of a request that changes something (its own Origin and application/json; a
 // Content-Length for one with a body). The links and the people are what a test gives it; `serve` names a folder whose
 // files are the hub's page. `secure`: over https, with a key made as it starts and kept nowhere.
+import "./ownFolders.ts";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";

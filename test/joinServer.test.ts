@@ -2,6 +2,7 @@
 // code, its one style and script allowed by their hashes, nothing from another host, the Launcher's tokens as
 // tokens.css has them, and the headers that keep the code and the names where they belong. What it does in a browser is
 // joinPageBrowser.test.ts.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";

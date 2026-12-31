@@ -1,5 +1,6 @@
 // A file saved by an app's server (@paperboatlab/ui/write-server): whole or not at all, never over a read-only file,
 // its mode kept, and a failure in plain words. On a real folder; a full disk is stood in for.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";

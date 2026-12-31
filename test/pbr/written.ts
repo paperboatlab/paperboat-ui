@@ -1,5 +1,6 @@
 // Shared by the pbr writing tests: a container written is the expected folder byte for byte, and its zip opens in this
 // library's reader and passes `unzip -t` (the zip's own bytes are not compared: each deflate differs).
+import "../ownFolders.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

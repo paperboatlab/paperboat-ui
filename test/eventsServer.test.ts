@@ -1,5 +1,6 @@
 // eventUpgrade and socketOnly (events-server.js): what is refused before a socket is one, the handler's answer as the
 // socket has it, and a page that leaves. In a browser: eventSocketBrowser.test.ts.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import http from "node:http";

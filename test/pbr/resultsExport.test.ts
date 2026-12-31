@@ -2,6 +2,7 @@
 // signals shown, and with a range only its rows and events, every other part and key as it was. A MAT file reads back
 // in SciPy (`scipy.io.loadmat`) to the same structs: in CI always (it installs SciPy), here when SciPy is installed
 // (`PYTHON` names the Python to use).
+import "../ownFolders.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

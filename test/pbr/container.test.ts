@@ -1,6 +1,7 @@
 // Reading a container against the conformance fixtures (read/container, read/tables): each case in each of its forms,
 // the folder on disk and the zip as a Blob, opens or is refused as expected.json says; its manifest's values, its parts'
 // listing and hashes, its unknown keys and its state agree. The tables are the results kind's (results tests).
+import "../ownFolders.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";

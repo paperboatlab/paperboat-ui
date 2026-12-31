@@ -2,6 +2,7 @@
 // bundled with esbuild beside it. A test opens one with `openChromium`, works through the `Chromium` it returns and
 // closes it in a `finally` (or an `after`). Where no Chromium is installed (`CHROME` names one) the tests skip:
 // `skip: NO_CHROMIUM`.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

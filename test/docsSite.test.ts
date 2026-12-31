@@ -1,5 +1,6 @@
 // The docs an app's build puts beside its page (docs-site.js), without the reader itself: `fetch` answers here, and the
 // Malachite in the cache is a stand-in that writes down what it was asked.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

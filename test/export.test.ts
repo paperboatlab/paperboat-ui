@@ -1,6 +1,7 @@
 // The docs export (docs/export.md): the JSON the docs build reads, made from the app's command list, the settings
 // schema and the message catalogue; the help ids F1 and Learn more open; a toast's Learn more. Dialog and Panel
 // driven in jsdom.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
