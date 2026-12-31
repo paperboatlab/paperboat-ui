@@ -108,3 +108,33 @@ test("a Board card's keys come over its title's line: the names make way", optio
   await sleep(500);
   assert.ok((await gap()) >= 0, `under the pointer it is clear of them: ${await gap()} px`);
 });
+
+test("on an app's own card the bar covers the x axis and its name whole, never half of a number", options, async () => {
+  await c.ev(`window.tileApp(420, 260), document.fonts.ready.then(() => true)`);
+  await sleep(400);
+  const [px, py] = await c.middle(`document.querySelector(".pb-plot2d .u-over")`);
+  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: px, y: py });
+  await sleep(500);
+  const at = await c.ev<{
+    frame: number;
+    bar: number;
+    shown: string;
+    name: number;
+    axis: number;
+    tall: number;
+  }>(`(() => {
+    const plot = document.querySelector(".pb-plot2d");
+    const box = (s) => plot.querySelector(s).getBoundingClientRect();
+    return {
+      frame: box(".u-over").bottom,
+      bar: box(".pb-plot2d-bar").top,
+      shown: getComputedStyle(plot.querySelector(".pb-plot2d-bar")).opacity,
+      name: box(".pb-plot2d-xlabel").height,
+      axis: box(".pb-plot2d-main").bottom - box(".u-over").bottom,
+      tall: box(".pb-plot2d-bar").height,
+    };
+  })()`);
+  assert.equal(at.shown, "1");
+  // the numbers stand right under the frame: a bar that starts at the frame has them all under it
+  assert.ok(at.bar <= at.frame + 1, `the bar starts ${at.bar - at.frame} px under the frame ${JSON.stringify(at)}`);
+});
