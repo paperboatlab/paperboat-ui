@@ -58,18 +58,29 @@ export function pathOf(
   /** The run of points since the last gap, for a smooth curve. */
   let run: [number, number][] = [];
   const rings: [number, number][] = [];
-  /** The first point drawn, and whether another was drawn elsewhere: one alone (a run's first sample) has no line. */
+  /** The first point since the last gap, and whether another was drawn elsewhere: one alone (a run's first sample, or
+   * one between two gaps) has no line, and is a dot. */
   let only: [number, number] | null = null;
   let alone = true;
+  const ended = () => {
+    if (only && alone && !style.dots) {
+      p.moveTo(only[0] + dot, only[1]);
+      p.arc(only[0], only[1], dot, 0, 2 * Math.PI);
+    }
+    only = null;
+    alone = true;
+  };
   for (let k = 0; k < pts.t.length; k++) {
     const v = pts.v[k];
-    if (Number.isNaN(v)) {
+    const x = u.valToPos(pts.t[k], "x", true);
+    const y = u.valToPos(c ? convert(v, c) : v, scale, true);
+    // an infinity too: the canvas would pass over it, and the line run on across it
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
       if (style.smooth) run = curve(p, run);
+      ended();
       pen = false;
       continue;
     }
-    const x = u.valToPos(pts.t[k], "x", true);
-    const y = u.valToPos(c ? convert(v, c) : v, scale, true);
     if (!only) only = [x, y];
     else if (x !== only[0] || y !== only[1]) alone = false;
     if (style.rings) rings.push([x, y]);
@@ -90,10 +101,7 @@ export function pathOf(
     p.lineTo(u.valToPos(style.end, "x", true), lastY);
     alone = false;
   }
-  if (only && alone && !style.dots) {
-    p.moveTo(only[0] + dot, only[1]);
-    p.arc(only[0], only[1], dot, 0, 2 * Math.PI);
-  }
+  ended();
   for (const [x, y] of rings) {
     p.moveTo(x + ring, y);
     p.arc(x, y, ring, 0, 2 * Math.PI);

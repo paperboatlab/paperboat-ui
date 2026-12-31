@@ -48,4 +48,6 @@ function sameColumn(a: readonly number[], b: readonly number[]): boolean {
 
 /** Whether the curves have the same points; how they look is another matter (a change there builds the plot anew). */
 export const sameCurves = (a: readonly Plot2DInput[], b: readonly Plot2DInput[]) =>
-  a === b || (a.length === b.length && a.every((s, i) => sameColumn(s.x, b[i].x) && sameColumn(s.y, b[i].y)));
+  a === b ||
+  (a.length === b.length &&
+    a.every((s, i) => sameColumn(s.x, b[i].x) && sameColumn(s.y, b[i].y) && sameValues(s.line, b[i].line)));

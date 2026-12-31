@@ -38,6 +38,12 @@ test("scope interact helpers pan, zoom, and sample linear & log axes", () => {
   // Series sampling & nearest neighbor
   assert.equal(sampleSeriesAtX([0, 1, 2], [0, 10, 20], 0.5), 5);
   assert.equal(sampleSeriesAtX([2, 0, 1], [20, 0, 10], 0.9), 10);
+  // in a gap there is no value, whether y or x is not there; beside it there is
+  const gap = [0, 10, Number.NaN, 30];
+  assert.equal(sampleSeriesAtX([0, 1, 2, 3], gap, 0.5), 5);
+  for (const x of [1.5, 2, 2.5]) assert.equal(sampleSeriesAtX([0, 1, 2, 3], gap, x), null, `${x}`);
+  assert.equal(sampleSeriesAtX([0, 1, Number.NaN, 2, 3], [0, 10, Number.NaN, 20, 30], 1.5), null);
+  assert.equal(sampleSeriesAtX([0, 1, Number.NaN, 2, 3], [0, 10, Number.NaN, 20, 30], 2.5), 25);
   const near = nearestSample([0, 1, 2], [0, 5, 1], 1.02, 4.95, 2, 5);
   assert.equal(near?.index, 1);
 });

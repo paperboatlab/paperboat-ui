@@ -2,6 +2,7 @@
 // series for each curve (a line, its markers, or a scatter's).
 import uPlot from "uplot";
 import { seriesColor } from "../../theme/drawTokens.ts";
+import { pathOf, strokeOnly } from "../resultsplot/draw.ts";
 import { markerPaths } from "./markers.ts";
 import type { Plot2DInput, PlotSeries } from "./types.ts";
 
@@ -46,8 +47,11 @@ export function plotSeries(
   hidden: ReadonlySet<number>,
   /** The plot: its theme gives the curves their colours. */
   from?: Element | null,
+  /** The curves as they are now: new numbers go into a plot that is there, and may bring or take a gap. */
+  current: () => readonly Plot2DInput[] = () => input,
 ): uPlot.Series[] {
   const uSeries: uPlot.Series[] = [{}];
+  const linear = uPlot.paths.linear!();
   input.forEach((s, index) => {
     const color = resolveColor(s.color, seriesColor(index, from));
     const lw = Math.max(0.75, (s.lineWidth ?? 1.5) * PT); // 2 px unless the figure says (brand.html §14)
@@ -59,15 +63,22 @@ export function plotSeries(
     const custom = marker && marker !== "o";
     // a point alone (one sample) has no line: a dot, as ResultsPlot draws it
     const dot = !marker && !scatter && s.lineStyle !== "none" && isAlone(s.x, s.y);
+    const scale = s.secondaryY ? "y2" : "y";
+    // a line with a gap is drawn from the curve itself: uPlot's gaps cut a strip of x out of the drawing, which takes
+    // other parts of a curve that turns back
+    const path: uPlot.Series.PathBuilder = (u, i, from, to) => {
+      const line = current()[i - 1]?.line;
+      return line ? strokeOnly(pathOf(u, line, scale, {})) : linear(u, i, from, to);
+    };
     uSeries.push({
       show: !hidden.has(index),
       label: s.label,
-      scale: s.secondaryY ? "y2" : "y",
+      scale,
       stroke: color,
       width: scatter ? 0 : lw,
       dash: scatter || s.lineStyle === "none" ? undefined : dashOf(s.lineStyle, lw),
       spanGaps: true,
-      paths: scatter || s.lineStyle === "none" ? () => null : uPlot.paths.linear!(),
+      paths: scatter || s.lineStyle === "none" ? () => null : path,
       points: marker
         ? {
             show: true,

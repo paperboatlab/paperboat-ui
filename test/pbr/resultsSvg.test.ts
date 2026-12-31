@@ -89,7 +89,7 @@ test("figureSvg: a gap at NaN, stairs held to the end, text escaped, no DOM", ()
       x: { label: "t (s)", range: [0, 4] },
       axes: [{ unit: "V", side: "left", lane: 0, range: padded([0, 2]) }],
       series: [
-        { x: [0, 1, 2, 3], y: [0, 1, Number.NaN, 2], axis: 0, slot: 0, dash: [] },
+        { x: [0, 1, 2, 3, 4], y: [0, 1, Number.NaN, 2, 1], axis: 0, slot: 0, dash: [] },
         { x: [0, 1], y: [1, 2], axis: 0, slot: 1, dash: [], stairs: true, until: 4 },
       ],
       legend: [{ label: "x", unit: "V", slot: 0, dash: [] }],
@@ -102,6 +102,23 @@ test("figureSvg: a gap at NaN, stairs held to the end, text escaped, no DOM", ()
   assert.match(svg, /M[\d.]+ [\d.]+H[\d.]+V[\d.]+H188V[\d.]+"/, "stairs, then held to 4 s");
   assert.match(svg, new RegExp(SVG_INKS.dark.paper));
   assert.equal(typeof (globalThis as { document?: unknown }).document, "undefined");
+});
+
+test("figureSvg: a value alone between two gaps is a dot, and the lines beside it stay", () => {
+  const N = Number.NaN;
+  const figure = (y: number[], stairs?: boolean) =>
+    figureSvg({
+      x: { label: "t", range: [0, 6] },
+      axes: [{ unit: "", side: "left", lane: 0, range: [0, 2] }],
+      series: [{ x: [0, 1, 2, 3, 4, 5, 6], y, axis: 0, slot: 0, dash: [], stairs }],
+      legend: [],
+    });
+  const svg = figure([1, 1, N, 1, N, 1, 1]);
+  assert.equal(svg.match(/<circle /g)?.length, 1);
+  assert.equal(svg.match(/<path d="(M[^"]*)"/)![1].match(/M/g)!.length, 2, "two lines, none for the dot");
+  // held stairs run on to the gap: that is a line, and needs no dot
+  assert.doesNotMatch(figure([1, 1, N, 1, N, 1, 1], true), /<circle |NaN/);
+  assert.equal(figure([N, N, N, 1, N, N, N]).match(/<circle /g)?.length, 1);
 });
 
 test("figureSvg: long, negative and power-of-ten labels stay inside the picture, off the units", () => {
