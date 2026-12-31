@@ -1,4 +1,4 @@
-// The page composing.test.ts drives: New note's dialog, the search of Ctrl K and a TextField, one at a time
+// The page composing.test.ts drives: New note's dialog, the search of Ctrl K, a TextField and a list under a search, one at a time
 // (`window.show`), what each was told to do on `window.done`, and each keydown's `isComposing` on `window.writing`.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,6 +7,7 @@ import "../src/ui.css";
 import { Search } from "../src/commands/Search.tsx";
 import { TextField } from "../src/controls/TextField.tsx";
 import { AskDialog } from "../src/dialogs/AskDialog.tsx";
+import { listKeys } from "../src/plot/bar/listKeys.ts";
 
 type Page = { done: string[]; writing: boolean[]; show: (what: string) => void };
 const page = window as unknown as Page;
@@ -34,6 +35,17 @@ function Shown() {
           <TextField aria-label="name" value="" onDone={(v) => did(`took ${v}`)} />
           <button type="button">elsewhere</button>
         </>
+      )}
+      {shown === "list" && (
+        <div onKeyDown={listKeys}>
+          <input aria-label="Find a signal" />
+          <button type="button" className="key">
+            one
+          </button>
+          <button type="button" className="key">
+            two
+          </button>
+        </div>
       )}
     </>
   );

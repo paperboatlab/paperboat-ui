@@ -66,6 +66,17 @@ test("the keys of a word being written are the input method's", { skip: NO_CHROM
     assert.equal(await value("name"), "日本", "nor given up");
     await c.key("Enter");
     assert.deepEqual(await done(), ["took 日本"]);
+
+    await show("list", "Find a signal");
+    await write("にほん");
+    await its("ArrowDown");
+    const inField = () => c.ev<boolean>(`document.activeElement?.getAttribute("aria-label") === "Find a signal"`);
+    assert.ok(await inField(), "a list under a search: the arrows pick a spelling, not a row");
+    await written("日本");
+    await its("ArrowDown"); // Safari says the key that took the word after it, by its key code alone
+    assert.ok(await inField());
+    await c.key("ArrowDown");
+    assert.ok(!(await inField()), "and go into the list once it is written");
   } finally {
     await c.close();
   }
