@@ -395,6 +395,33 @@ test("a step of the app's own (Articula's class rename) runs its functions and i
   assert.deepEqual(ran, ["undo", "redo"]);
 });
 
+test("a step whose change was refused is dropped, also while it is being undone", async () => {
+  const d = disk({});
+  const { h, said } = history(d.ops);
+  const ran: string[] = [];
+  const own = (label: string, undo: () => Promise<void> = async () => void ran.push(label)) =>
+    h.record({ kind: "custom", label, undo, redo: async () => {} });
+  own("first");
+  h.drop(own("second"));
+  assert.equal(h.label().undo, "Undo first", "the step before it is next");
+  assert.equal(h.canRedo, false);
+  assert.deepEqual(ran, []);
+
+  // refused while its undo waits for the answer: nothing is said, and it is on neither side
+  for (const fails of [false, true]) {
+    let answer = () => {};
+    const step = own("late", () => new Promise<void>((ok, no) => (answer = fails ? () => no(new Error("x")) : ok)));
+    const undone = h.undo();
+    await new Promise((r) => setTimeout(r));
+    h.drop(step);
+    answer();
+    await undone;
+    assert.equal(h.label().undo, "Undo first");
+    assert.equal(h.canRedo, false);
+  }
+  assert.deepEqual(said, []);
+});
+
 test("a step of the app's own can word its toasts (Set the icon of Literature)", async () => {
   const { h } = history(disk({}).ops);
   const step = {
