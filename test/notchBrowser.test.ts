@@ -192,3 +192,55 @@ test("a click that comes with the pointer's arrival only opens the notch: it pre
     await page.close();
   }
 });
+
+test("a resting ▶ is greyed while the Run key is off, and says why, at rest and in the open notch", {
+  skip: NO_CHROMIUM,
+}, async () => {
+  const page = await openChromium("notch-off", { width: 700, height: 420 });
+  try {
+    await page.resize(700, 420);
+    await page.navigate(await page.bundle("test/notchOff.page.tsx"));
+    await page.until(`!!document.querySelector(".notch-peek")`);
+    await page.settle();
+    const at = () =>
+      page.ev<{ off: boolean; title: string; said: string | null; grey: string }>(`(() => {
+        const key = document.querySelector(".notch-peek");
+        return {
+          off: key.hasAttribute("data-off"),
+          title: key.title,
+          said: key.getAttribute("aria-description"),
+          grey: getComputedStyle(document.querySelector(".notch-peek-visual")).opacity,
+        };
+      })()`);
+    const on = { off: false, title: "Run controls (Ctrl .)", said: null, grey: "1" };
+    assert.deepEqual(await at(), on);
+
+    const why = "No board is plugged in";
+    await page.ev(`window.off(${JSON.stringify(why)})`);
+    await page.until(`document.querySelector(".notch-peek").hasAttribute("data-off")`);
+    assert.deepEqual(await at(), { off: true, title: why, said: why, grey: "0.45" });
+    // a replay's ▶ plays what is there
+    await page.ev(`window.replay(true)`);
+    await page.until(`!document.querySelector(".notch-peek").hasAttribute("data-off")`);
+    assert.deepEqual(await at(), on);
+    await page.ev(`window.replay(false)`);
+    await page.until(`document.querySelector(".notch-peek").hasAttribute("data-off")`);
+
+    // the pointer opens it: what now lies under it says the reason too
+    const [x, y] = await page.middle(`document.querySelector(".notch-peek")`);
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await page.until(`document.querySelector(".notch").hasAttribute("data-open")`);
+    await page.settle();
+    const under = (at: string) => page.ev<string>(`document.elementFromPoint(${at}).closest("[title]")?.title ?? ""`);
+    assert.equal(await under(`${x}, ${y}`), why);
+    const [lx, ly] = await page.middle(`document.querySelector(".line")`);
+    assert.equal(await under(`${lx}, ${ly}`), why);
+
+    await page.ev(`window.off(null)`);
+    await page.until(`!document.querySelector(".notch-peek").hasAttribute("data-off")`);
+    assert.deepEqual(await at(), on);
+    assert.equal(await under(`${lx}, ${ly}`), "");
+  } finally {
+    await page.close();
+  }
+});

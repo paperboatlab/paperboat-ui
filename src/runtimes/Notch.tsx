@@ -11,7 +11,7 @@
 // fixed, so the bay's overflow doesn't clip it and it can cover the bay's border. The content's container (for
 // container queries) is its room. It sets --notch-rise on the bay: how far it rises open, for the bay's panels to keep
 // clear at their foot. A narrow room drops the content's parts named in `drops`, in turn, till it fits (notchModel.ts
-// `notchDrops`).
+// `notchDrops`). At rest a ▶ (Run) is greyed while the content's primary key is off, and says that key's reason.
 //
 // The parts a run notch is made of (paperboat-ui#157): the key at rest as data (`NotchPeek`, which `peek` takes as it
 // takes a NotchKey), `NotchSep` between groups of keys, `NotchTime` (a mono readout, its unit muted), `NotchChip` (a
@@ -321,6 +321,24 @@ export function Notch({
     };
   }, [placed, dropsKey]);
 
+  // A resting ▶ says "run" (a replay's ▶ has its time beside it, and stays as it is): while the key that would run, the
+  // content's primary one, is off, it is greyed as that key is and says that key's reason, at rest and wherever the open
+  // notch says nothing of its own. `off` is the reason, "" for a key that gives none
+  const invites = isPeek(peek) && peek.icon === "play" && !peek.unit;
+  const [off, setOff] = useState<string>();
+  useLayoutEffect(() => {
+    const el = content.current;
+    if (!el || !invites) return setOff(undefined);
+    const read = () => {
+      const key = el.querySelector<HTMLButtonElement>(".key.primary");
+      setOff(key?.disabled ? key.title : undefined);
+    };
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "title"] });
+    return () => mo.disconnect();
+  }, [placed, invites]);
+
   // what it avoids steps aside while it is open, when it would be covered
   useEffect(() => {
     if (!place || !open) return;
@@ -444,7 +462,9 @@ export function Notch({
               aria-expanded={open}
               aria-keyshortcuts={(shortcut ?? shown) ? ariaShortcut(shortcut ?? shown!) : undefined}
               aria-label={label}
-              title={keys ? `${label} (${keys})` : label}
+              aria-description={off || undefined}
+              title={off || (keys ? `${label} (${keys})` : label)}
+              data-off={off !== undefined || undefined}
               onClick={() => ctl.current!.key()}
             >
               <span ref={visual} className="notch-peek-visual">
@@ -458,7 +478,12 @@ export function Notch({
               style={at(g.room.x, g.room.w, g.open.h)}
               inert={!open}
             >
-              <div ref={content} className="notch-content" style={{ marginLeft: g.open.x - g.room.x }}>
+              <div
+                ref={content}
+                className="notch-content"
+                title={off || undefined}
+                style={{ marginLeft: g.open.x - g.room.x }}
+              >
                 {children}
               </div>
             </div>
