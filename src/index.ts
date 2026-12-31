@@ -200,6 +200,7 @@ export {
   GeneralSettings,
   Settings,
   SettingRow,
+  SettingsNav,
   SettingsSection,
   ScaleSetting,
   ShortcutList,
