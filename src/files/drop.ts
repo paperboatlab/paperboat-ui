@@ -11,7 +11,8 @@ import type { FileHistory, Made, Stamp } from "./history.ts";
 /** Writes one dropped file as a new one at `path`: the folder's own path as the tree's entries say it, "/" and the name
  *  (a bare name at the top). `file` null: makes the folder `path`. It never writes over what is there, under that name
  *  or one the disk takes for it: it throws an error whose `reason` is "taken", and the next free name is tried. Any
- *  other error says why in words, and is shown with the file's name. `signal` stops it, leaving nothing half written;
+ *  other error says why in words, and is shown with the file's name; where those words are a catalogue message's of the
+ *  app's, its `msg` is that message's id, whose page Learn more then opens. `signal` stops it, leaving nothing half written;
  *  `sent` hears how many of the file's bytes have gone (`sendFile` tells it). It may say the path it recorded and, of a
  *  file, the stamp it left, for the Undo. */
 export type DropWrite = (
@@ -189,8 +190,8 @@ export type Added = Made & { folder: boolean };
 export type DropDone = {
   /** What is new at the top of the drop: each file, and each folder with all it holds. */
   added: Added[];
-  /** What didn't come, by its name from the top of the drop, and why. */
-  failed: { name: string; why: string }[];
+  /** What didn't come, by its name from the top of the drop, and why; `msg`: the app's message its error names. */
+  failed: { name: string; why: string; msg?: string }[];
   stopped: boolean;
 };
 
@@ -259,7 +260,8 @@ export async function writeDrop(
         if (!item.file) await each(item.kids, path, new Set(), `${named}/`, false);
       } catch (e) {
         if (left()) return;
-        out.failed.push({ name: named, why: e instanceof Error ? e.message : String(e) });
+        const { msg } = e as { msg?: string };
+        out.failed.push({ name: named, why: e instanceof Error ? e.message : String(e), ...(msg ? { msg } : {}) });
       }
       if (item.file) {
         gone += item.file.size;
@@ -390,8 +392,11 @@ export async function runDrop(
     const one = done.failed.length === 1;
     const why = one ? first.why : done.failed.map((f) => `${f.name}: ${f.why}`).join("\n");
     const failed = one ? first.name : several(done.failed.length, false);
+    // Learn more is the app's own message's where it is why nothing of these came
+    const own = done.failed.every((f) => f.msg === first.msg) ? first.msg : undefined;
     show?.({
       ...withDetails(why, (line) => kitToast("kit.msg.not-added", { what: failed, why: line })),
+      ...(own ? { msg: own } : {}),
       id: place,
     });
   } else if (done.stopped && !paths.length) show?.({ ...kitToast("kit.msg.add-stopped", { what }), id: place });
