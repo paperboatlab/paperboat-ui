@@ -47,7 +47,7 @@ const offer = (r: NeedCheck) => {
  *  hub, who may not install, reads that the host has to, in place of the install. */
 export function needWords(r: NeedCheck, guest = false): string {
   if (guest && r.install && r.state === "missing") return "isn't installed. The host has to install it.";
-  if (guest && r.install && r.state === "old") return `you have ${r.have}, older. The host has to update it.`;
+  if (guest && r.install && r.state === "old") return `the host has ${r.have}, older, and has to update it.`;
   switch (r.state) {
     case "ok":
       return `you have ${r.have ?? ""}`.trim();
