@@ -99,6 +99,10 @@ test("Save as adds the app's type unless the name has one of its types", () => {
   assert.equal(saveName("cart.pst", ["psf", "pst"]), "cart.pst");
   assert.equal(saveName("v2.final", ["psf"]), "v2.final.psf");
   assert.equal(saveName("  ", ["psf"]), "");
+  // a file with no ending (LICENSE): the type "", and the name as typed
+  assert.equal(saveName(" COPYING ", [""]), "COPYING");
+  assert.equal(saveName("LICENSE.txt", [""]), "LICENSE.txt");
+  assert.equal(saveName("  ", [""]), "");
 });
 
 test("Save as spells the type as the app does, but a file that is there keeps its name (simplicial#609)", () => {
