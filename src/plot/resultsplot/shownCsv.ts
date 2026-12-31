@@ -1,8 +1,9 @@
 // The CSV of what plots draw where the app chooses it (`ResultsPlot`'s `shown`), of one plot or of the several a figure
-// has: file after file, each file's time and then its signals' columns, a column named by its signal's own id and the
-// file's label. Every sample as the file has it, in the file's unit (a long table the service holds is read whole); a
-// value that is no finite number is an empty cell, and a shorter file's columns end in empty cells. In x–y there is no
-// time: a file's x column, then its y columns on x's times. No DOM: it runs in Node.
+// has: file after file, each file's time and then its signals' columns, a column named by its signal's own id, the
+// file's label and, last, the unit (`motor.w (run 1) (rad/s)`, the time in s). Every sample as the file has it, in the
+// file's unit (a long table the service holds is read whole); a value that is no finite number is an empty cell, and a
+// shorter file's columns end in empty cells. In x–y there is no time: a file's x column, then its y columns on x's times.
+// No DOM: it runs in Node.
 import { csvLine } from "../../pbr/csv.ts";
 import { timeRows } from "../../results/csv.ts";
 import { lowerBound, upperBound } from "../core/thin.ts";
@@ -26,6 +27,9 @@ type Column = { head: string; cells: (string | null)[] };
 
 const cell = (v: number | undefined) => (v !== undefined && Number.isFinite(v) ? String(v) : null);
 
+/** A column's head, the unit last: that is where `csvHeader` reads it. */
+const headOf = (name: string, label: string, unit: string) => `${name} (${label})${unit ? ` (${unit})` : ""}`;
+
 /** A `hold` trace's value on a row at `t`, the last by then; on an event's first side (`before`), the last before. */
 function held({ minmax: { t: ts, v, n } }: Trace, t: number, before: boolean): number | undefined {
   const i = (before ? lowerBound(ts, t, 0, n) : upperBound(ts, t, 0, n)) - 1;
@@ -39,13 +43,13 @@ function overTime({ label, time }: Gathered, from: number, to: number): Column[]
   const series = traces.map((t) => t.minmax);
   const rows = [...timeRows(series, from, to)];
   return [
-    { head: `time (${label})`, cells: rows.map(([t]) => String(t)) },
+    { head: headOf("time", label, "s"), cells: rows.map(([t]) => String(t)) },
     ...traces.map((tr, k) => {
       // a `hold` signal of another table (a `changes` one) has its value on every row, as it has in the run
       const apart = tr.style === "hold" && rows.some(([, row]) => row[k] === undefined);
       const at = (t: number, row: (number | undefined)[], i: number) =>
         apart ? held(tr, t, rows[i + 1]?.[0] === t) : row[k];
-      return { head: `${tr.column} (${label})`, cells: rows.map(([t, row], i) => cell(at(t, row, i))) };
+      return { head: headOf(tr.column, label, tr.unit), cells: rows.map(([t, row], i) => cell(at(t, row, i))) };
     }),
   ];
 }
@@ -58,8 +62,11 @@ function against({ label, xy }: Gathered): Column[] {
     const at = (tr: Trace, i: number) =>
       tr.table === x.table ? tr.minmax.v[i] : (valueAt(tr, t[i], t[n - 1]) ?? undefined);
     return [
-      { head: `${x.column} (${label})`, cells: rows.map((i) => cell(v[i])) },
-      ...[...y.values()].map((tr) => ({ head: `${tr.column} (${label})`, cells: rows.map((i) => cell(at(tr, i))) })),
+      { head: headOf(x.column, label, x.unit), cells: rows.map((i) => cell(v[i])) },
+      ...[...y.values()].map((tr) => ({
+        head: headOf(tr.column, label, tr.unit),
+        cells: rows.map((i) => cell(at(tr, i))),
+      })),
     ];
   });
 }

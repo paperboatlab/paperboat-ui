@@ -443,6 +443,8 @@ file's units); of any other run, CSV and MAT are made in the page from what is d
   every other part and key, the origin and the sources included, is kept as it was.
 - **CSV, visible range / all**: the shown signals on one time base, `name (unit)` headers (made in the page: in their
   units as shown), an event's two rows kept two, `-0`, `NaN` and `Inf` spelt as the format spells them (`signalsCsv`).
+  Where the app chooses what is shown, every file's time and signals side by side instead, headed `name (label) (unit)`
+  in the file's units (`shownCsv`).
 - **MAT…**: a MATLAB v7 file, each signal a struct `{time, values, unit}` named by its id as MATLAB's
   `makeValidName` would (`motor.w` is `motor_w`), the parameters one struct `parameters` (`resultsMat`).
 - **Picture, PNG / SVG** and **Copy picture** (Ctrl Shift C while the plot has the focus): the plot drawn by the kit,
