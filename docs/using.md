@@ -176,7 +176,8 @@ dry run, installs with one toast that says each line, opens the example afterwar
 needs one. The app gives its examples, its `open`, `plan` and `install` calls, its `show`, the toasts' words and what
 to say when an example can't be opened. The hook gives the dialog ready to draw, or null (`offer`, inside the app's own
 help id), and `offerExample` takes an example as `exampleCommands` gives it. `copyExampleTo` is the example banner's Copy: into the folder the example was
-opened from, else one the system picks, else one the app asks for.
+opened from, else one the system picks, else one the app asks for, and it says how the copy went. An app that copies
+into a shared hub for a guest says it with `exampleCopied(name, path, "hub")` and `exampleNotCopied`.
 
 ## Screenshot and annotate
 
