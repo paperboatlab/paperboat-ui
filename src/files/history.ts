@@ -258,6 +258,15 @@ export class FileHistory {
     return step;
   }
 
+  /** Takes a step off the stacks without running it: it was recorded as the change was made, and the change never
+   *  happened (the server refused the write). A run of it that is under way says nothing and keeps nothing. */
+  drop(step: FileStep) {
+    this.dropped.add(step);
+    this.remove(step);
+    this.changed();
+  }
+  private dropped = new WeakSet<FileStep>();
+
   // the steps joined into an earlier one: their toast is that one's
   private joined = new WeakMap<FileStep, FileStep>();
 
@@ -384,6 +393,7 @@ export class FileHistory {
     try {
       changed = redo ? await this.forward(step, done) : await this.back(step, done);
     } catch (e) {
+      if (this.dropped.has(step)) return void follow?.done?.();
       const reason = (e as { reason?: FileOpReason }).reason;
       const why = e instanceof Error ? e.message : String(e);
       let whole = true;
@@ -411,6 +421,7 @@ export class FileHistory {
       follow?.done?.();
       return;
     }
+    if (this.dropped.has(step)) return void follow?.done?.();
     this.remove(step);
     if (redo) this.past.push(step);
     else this.future.push(step);
