@@ -20,16 +20,25 @@ const NAMES = ["pendulum.theta", "arm.alpha", "motor.current", "motor.voltage", 
 const CARDS = ["figureS", "scopeS", "figureM", "scopeM"]; // the order they stand in
 
 const away = () => c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1210, y: 290 });
-const board = async () => {
+const board = async (draw = "window.board()") => {
   await away();
-  await c.ev("window.board(), document.fonts.ready.then(() => true)");
+  await c.ev(`${draw}, document.fonts.ready.then(() => true)`);
   await c.ev("document.activeElement?.blur(), true");
   await sleep(400);
 };
 const cell = (card: string) => `document.querySelectorAll(".board-cell")[${CARDS.indexOf(card)}]`;
 /** A card's line as it is seen: the names on it, their rows, what stands at its end and what it opens to. */
 const line = (card: string) =>
-  c.ev<{ names: string[]; rows: number; more: string; title: string | null; scrolls: boolean; under: string[] }>(
+  c.ev<{
+    names: string[];
+    rows: number;
+    more: string;
+    title: string | null;
+    scrolls: boolean;
+    under: string[];
+    top: number;
+    cut: string[];
+  }>(
     `(() => {
       const cell = ${cell(card)};
       const el = cell.querySelector(".pb-names");
@@ -44,6 +53,12 @@ const line = (card: string) =>
         more: el.querySelector(".pb-names-more").textContent,
         title: el.getAttribute("title"),
         scrolls: el.scrollHeight > el.clientHeight + 1,
+        // how far under the line's top the first name stands
+        top: seen[0].getBoundingClientRect().top - box.top,
+        // names not all there: more than their box holds, or their box more than the line
+        cut: seen.map((e) => e.querySelector(".pb-name-text"))
+          .filter((t) => t.scrollWidth > t.clientWidth || t.getBoundingClientRect().right > box.right + 0.5)
+          .map((t) => t.textContent),
         // names under the card's keys, of those in the box
         under: k ? seen.filter((e) => on(e.getBoundingClientRect(), box) && on(e.getBoundingClientRect(), k))
           .map((e) => e.textContent) : [],
@@ -113,7 +128,9 @@ test("under the pointer every name, round the card's keys, scrolled to where the
     await shot(`over-${card}`);
     const open = await line(card);
     assert.deepEqual(open.names, NAMES, card);
-    assert.deepEqual(open.under, [], `${card}: no name under the keys`);
+    assert.deepEqual([open.under, open.cut], [[], []], `${card}: whole, none under the keys`);
+    // "pendulum.theta" fits beside an M card's keys, not an S card's: there that row stays free
+    assert.equal(open.top < 10, card.endsWith("M"), `${card}: the first name ${Math.round(open.top)} px down`);
     if (card.endsWith("S")) assert.ok(open.scrolls, `${card}: more than the card holds`);
     // the last one is reached by scrolling
     const last = await c.ev<boolean>(`(() => {
@@ -123,6 +140,87 @@ test("under the pointer every name, round the card's keys, scrolled to where the
       return end.bottom <= box.bottom + 1 && end.top >= box.top - 1;
     })()`);
     assert.ok(last, `${card}: the last name`);
+  }
+  await away();
+});
+
+const LONG = ["pendulum.joint.angular_velocity_estimate", "arm.alpha", "controller.output_voltage_saturated"];
+/** How high the `i`th name's text on a card's line stands. */
+const height = (card: string, i: number) =>
+  c.ev<number>(`${cell(card)}.querySelectorAll(".pb-name-text")[${i}].getBoundingClientRect().height`);
+
+test("a name longer than the line is whole on the opened one, over further rows", options, async () => {
+  for (const card of CARDS) {
+    await board("window.long()");
+    await point(card);
+    await shot(`long-${card}`);
+    const open = await line(card);
+    assert.deepEqual([open.under, open.cut], [[], []], `${card}: whole, none under the keys`);
+    if (card.endsWith("S")) assert.ok((await height(card, 0)) > 24, `${card}: over two rows or more`);
+  }
+  // a figure's underscores are typeset: the words lie in the line, to wrap there and to take the dots on the closed one
+  assert.equal(
+    await c.ev(`getComputedStyle(${cell("figureS")}.querySelector(".katex-base")).display`),
+    "inline",
+    "TeX in the line",
+  );
+  await away();
+});
+
+test("one name, cut on a line that doesn't open, is whole under the pointer", options, async () => {
+  await board("window.lone(150)"); // a Scope of one long name, with nothing to open
+  const [px, py] = await c.middle(`document.querySelector(".pb-name-text")`);
+  for (const x of [px, px + 1]) await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y: py });
+  await sleep(100);
+  assert.equal(await c.ev(`document.querySelector(".pb-name-text").getAttribute("title")`), LONG[0]);
+  await away();
+});
+
+test("a first name that fits beside the card's keys stands there, a Scope's value under it", options, async () => {
+  for (const touch of [false, true])
+    for (const card of ["figureS", "scopeS"]) {
+      await board(`window.short(${touch})`);
+      await point(card);
+      await shot(`short-${card}${touch ? "-touch" : ""}`);
+      const open = await line(card);
+      const at = `${card}${touch ? ", touch" : ""}`;
+      assert.deepEqual([open.under, open.cut], [[], []], `${at}: whole, none under the keys`);
+      // a finger's keys leave a figure's swatch and name no room
+      const beside = !(touch && card === "figureS");
+      assert.equal(open.top < 10, beside, `${at}: the first name ${Math.round(open.top)} px down`);
+    }
+  await away();
+});
+
+test("an app's names with their × keep clear of the card's keys, beside them where one fits", options, async () => {
+  // the Board's width, the first name, whether a finger's keys: what they leave on its S card
+  for (const [width, first, touch, beside] of [
+    [1200, "load.w", false, true], // an S card 185 px wide
+    [1200, "load.w", true, false], // a finger's keys are wider
+    [1200, "u", true, true],
+    [1200, "pendulum.theta", false, false],
+    [900, "load.w", false, false], // 135 px
+  ] as const) {
+    await board(`window.app(${width}, "${first}", ${touch})`);
+    await point("figureS"); // the one card there is stands first
+    await shot(`app-${width}-${first}${touch ? "-touch" : ""}`);
+    const open = await line("figureS");
+    const at = `${first}, ${width} px${touch ? ", touch" : ""}`;
+    assert.deepEqual([open.under, open.cut], [[], []], `${at}: whole, none under the keys`);
+    assert.equal(open.top < 10, beside, `${at}: the first name ${Math.round(open.top)} px down`);
+    // the line spans the card, as an app's does
+    assert.ok(
+      await c.ev(`(() => { const card = ${cell("figureS")}.getBoundingClientRect(),
+        line = document.querySelector(".pb-names").getBoundingClientRect();
+        return line.width > card.width - 30; })()`),
+      `${at}: as wide as the card`,
+    );
+    // and its × is whole, whichever way
+    assert.ok(
+      await c.ev(`(() => { const part = document.querySelector(".pb-name"), key = part.querySelector("button");
+        return key.getBoundingClientRect().right <= part.getBoundingClientRect().right + 0.5; })()`),
+      `${at}: the ×`,
+    );
   }
   await away();
 });

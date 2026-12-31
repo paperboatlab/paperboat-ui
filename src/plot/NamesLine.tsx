@@ -1,8 +1,9 @@
 // The names of a plot's curves on one line, on a small card (a figure's legend, a Scope's names, an app's plotted
 // variables): those with no room wait at its end as "and 2 more", and the tooltip says them all. Under the pointer, or
 // with Tab, the line opens over the drawing with every one, scrolling where even that is too little, and going round a
-// Board card's own keys (names.css). The line is measured when what stands on it changes (`names`, `look`) and when its
-// width does, never for a value that changes in the room it has.
+// Board card's own keys (names.css). A name cut with "…" says itself whole under the pointer. The line is measured when
+// what stands on it changes (`names`, `look`) and when its width does, never for a value that changes in the room it
+// has.
 import { type HTMLAttributes, useLayoutEffect, useRef } from "react";
 
 export type NamesLineProps = HTMLAttributes<HTMLDivElement> & {
@@ -23,6 +24,17 @@ function laidWidth(el: HTMLElement) {
   const css = getComputedStyle(el);
   const sides = [css.paddingLeft, css.paddingRight, css.borderLeftWidth, css.borderRightWidth];
   return px(css.width) + (css.boxSizing === "border-box" ? 0 : sides.reduce((sum, side) => sum + px(side), 0));
+}
+
+/** What the first name needs to stand whole in, beside a Board card's keys on the open line (names.css), where
+ *  something of its part can drop under it there (a Scope's value and its unit): the part without them, or the widest of
+ *  them where that is wider. 0 where nothing drops. Asked while the line is measured (`data-measure`). */
+function firstWidth(part: HTMLElement) {
+  const gap = px(getComputedStyle(part).columnGap);
+  const widths = (of: string) => [...part.querySelectorAll<HTMLElement>(of)].map(laidWidth);
+  const sum = (all: number[]) => all.reduce((total, w) => total + w + gap, 0);
+  const under = widths(".pb-name-extra");
+  return under.length && Math.max(laidWidth(part) - sum(under) + sum(widths(".pb-names-key")), ...under);
 }
 
 /** Says which parts of `line` wait: its `.pb-name`s that have no room, and its `.pb-names-after` where not all fit after
@@ -53,12 +65,18 @@ function fit(line: HTMLElement, names: readonly string[]) {
   const within = named[0] ? px(getComputedStyle(named[0]).columnGap) : 0;
   const gap = px(css.columnGap),
     pad = px(css.paddingLeft) + px(css.paddingRight);
+  const first = every[0] ? firstWidth(every[0]) : 0;
+  const bar = line.offsetWidth - line.clientWidth;
   line.removeAttribute("data-measure");
   const wide = (of: number[]) => of.reduce((sum, w) => sum + w + gap, -gap);
   // the room all of it takes, for a row that shares its width with the line (a figure's title)
   const all = `${Math.ceil(wide([...widths, ...rest]) + pad) + 1}px`;
   const slot = line.parentElement!;
   if (slot.style.getPropertyValue("--pb-names-all") !== all) slot.style.setProperty("--pb-names-all", all);
+  // on the slot too, this and the next: an app may give the line a `style` of its own
+  slot.style.setProperty("--pb-names-bar", `${bar}px`);
+  if (first) slot.style.setProperty("--pb-names-first", `${Math.ceil(first)}px`);
+  else slot.style.removeProperty("--pb-names-first");
   // under a layout unit (1/64 px) to spare: only for what adding the fractions up loses
   const room = laidWidth(line) - pad + 0.01;
   let shown = named.length;
@@ -117,6 +135,18 @@ export function NamesLine({ names, look, className, children, ...rest }: NamesLi
       measure();
     });
     sizes.observe(el);
+    // a cut name's title, taken as the pointer comes: cut or not is the layout's, closed or open
+    const whole = (e: Event) => {
+      const text = (e.target as Element).closest<HTMLElement>(".pb-name-text");
+      if (!text) return;
+      const parts = [...el.querySelectorAll(":scope > .pb-name")];
+      const name = said.current[parts.indexOf(text.closest(".pb-name")!)];
+      if (name && text.scrollWidth > text.clientWidth) text.title = name;
+      else text.removeAttribute("title");
+    };
+    // over: also where the line opening brings another name under a still pointer
+    el.addEventListener("pointerover", whole);
+    el.addEventListener("pointermove", whole);
     // closed again it may be as wide as it was open, and its size says nothing
     const closed = () => requestAnimationFrame(measure);
     el.addEventListener("pointerleave", closed);
@@ -125,6 +155,8 @@ export function NamesLine({ names, look, className, children, ...rest }: NamesLi
     document.fonts?.addEventListener?.("loadingdone", measure);
     return () => {
       sizes.disconnect();
+      el.removeEventListener("pointerover", whole);
+      el.removeEventListener("pointermove", whole);
       el.removeEventListener("pointerleave", closed);
       el.removeEventListener("focusout", closed);
       document.fonts?.removeEventListener?.("loadingdone", measure);
