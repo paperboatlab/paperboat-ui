@@ -36,10 +36,45 @@ export function appOffer(extra: unknown): NeedsApp | undefined {
   };
 }
 
+/** An app that Paperboat closes for its update and opens again (`--reopen`), in a window of the Launcher. */
+export type Reopens = {
+  /** The app to update is the one asking: it is what closes. */
+  self: boolean;
+  /** What would end and not come back (the dry run's `ends`), a sentence each. */
+  ends: readonly string[];
+  /** Something is still calculating in the app that closes. */
+  working?: boolean;
+};
+
+/** What an app says of closing, updating and opening again, before its key does anything. */
+export const reopenSentence = (label: string) =>
+  `${label} saves your work, closes, updates and opens again where you were.`;
+
+/** The lines before the key: the close warning's where the app is still working, then what else ends. */
+export const reopenLines = (label: string, { ends, working }: { ends: readonly string[]; working?: boolean }) => [
+  ...(working ? [`${label} is still working. Closing now stops it; what it is doing or hasn't saved is lost.`] : []),
+  ...ends,
+];
+
+/** The dry run's `ends` (`--reopen --dry-run --json`), a sentence each; none where Paperboat can't do that. */
+export function reopenEnds(plan: unknown): string[] | undefined {
+  const ends = plan && typeof plan === "object" ? (plan as { ends?: unknown }).ends : undefined;
+  if (!Array.isArray(ends)) return undefined;
+  return ends
+    .map((e) => (e as { words?: unknown }).words)
+    .filter((w): w is string => typeof w === "string")
+    .map((w) => (/[.!?]$/.test(w) ? w : `${w}.`)); // a command's words have no full stop; a dialog's do
+}
+
 /** The offer's title, its sentence and its primary key: none where there is nothing to press, only Close. */
 export function appOfferWords(
   n: NeedsApp,
-  { guest = false, paperboatKey, inApp = false }: { guest?: boolean; paperboatKey?: string; inApp?: boolean } = {},
+  {
+    guest = false,
+    paperboatKey,
+    inApp = false,
+    reopen,
+  }: { guest?: boolean; paperboatKey?: string; inApp?: boolean; reopen?: Reopens } = {},
 ): { title: string; text: string; ok?: string } {
   const opens = `${n.example} opens with ${n.needed ? `${n.label} ${n.needed}` : n.label}`,
     install = n.action === "install";
@@ -62,10 +97,12 @@ export function appOfferWords(
   }
   const title = `${install ? "Install" : "Update"} ${n.label}?`,
     why = install ? `${opens}, which you don't have.` : `${opens}; you have ${n.have}.`;
+  const key = install ? "Install and open" : "Update and open";
+  if (inApp && reopen) return { title, text: reopen.self ? `${why} ${reopenSentence(n.label)}` : why, ok: key };
   if (inApp) {
     // an app isn't updated while it runs: the person closes it, and the Launcher does the rest
     const then = install ? "Install it in the Launcher." : `Close ${n.label}, then update it in the Launcher.`;
     return { title, text: `${why} ${then}`, ok: "Open Launcher" };
   }
-  return { title, text: why, ok: install ? "Install and open" : "Update and open" };
+  return { title, text: why, ok: key };
 }

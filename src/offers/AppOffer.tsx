@@ -3,7 +3,7 @@
 // guest of a shared hub, who may not install, reads that the host has to.
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Key } from "../controls/Key.tsx";
-import { appOfferWords, type NeedsApp } from "./appOfferModel.ts";
+import { appOfferWords, reopenLines, type NeedsApp, type Reopens } from "./appOfferModel.ts";
 
 export function AppOffer({
   needs,
@@ -11,6 +11,7 @@ export function AppOffer({
   guest,
   paperboatKey,
   inApp,
+  reopen,
   onOk,
   onClose,
 }: {
@@ -23,13 +24,16 @@ export function AppOffer({
   paperboatKey?: string;
   /** Inside the app itself, which isn't updated while it runs: the key opens the Launcher. */
   inApp?: boolean;
+  /** Inside an app that Paperboat can close and open again: the key does the whole of it, and says what closes. */
+  reopen?: Reopens;
   /** The primary key: get the app and open the example, go to Paperboat's update where `needs.paperboat`, or `inApp`
-   *  open the Launcher. */
+   *  without `reopen` open the Launcher. */
   onOk: () => void;
   /** Cancel or Close, also Esc. */
   onClose: () => void;
 }) {
-  const { title, text, ok } = appOfferWords(needs, { guest, paperboatKey, inApp });
+  const { title, text, ok } = appOfferWords(needs, { guest, paperboatKey, inApp, reopen });
+  const lines = ok && !needs.paperboat && reopen ? reopenLines(needs.label, reopen) : [];
   return (
     <Dialog
       type="question"
@@ -49,6 +53,9 @@ export function AppOffer({
       }
     >
       <p>{text}</p>
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
       {/* what the update would switch off is part of what is decided, where there is something to decide */}
       {ok && !needs.paperboat && leaves?.split("\n").map((line) => <p key={line}>{line}</p>)}
     </Dialog>

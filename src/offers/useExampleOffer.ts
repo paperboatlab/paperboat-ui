@@ -10,7 +10,7 @@ import type { ToastNews } from "../feedback/toastModel.ts";
 import type { useToasts } from "../feedback/Toasts.tsx";
 import { shell } from "../workspace/workspaceModel.ts";
 import { AppOffer } from "./AppOffer.tsx";
-import { appOffer, type NeedsApp } from "./appOfferModel.ts";
+import { appOffer, reopenEnds, type NeedsApp, type Reopens } from "./appOfferModel.ts";
 import { ExampleOffer, type ExampleOfferAdapter } from "./ExampleOffer.tsx";
 
 /** An example offered with the package to install for it; `adds` and the package's `label` once the install's dry run
@@ -60,7 +60,21 @@ export function useExampleOffer({
   /** This app, for an example that needs a newer one, or Paperboat first: `open` opens the Launcher on what is needed
    *  (its update of Paperboat where `needs.paperboat`, else the app). A shared hub's guest gets no key. Without this, such
    *  an example is `failed`. */
-  app?: { guest?: boolean; open: (needs: NeedsApp) => void };
+  app?: {
+    guest?: boolean;
+    open: (needs: NeedsApp) => void;
+    /** Where Paperboat can close this app and open it again (a window of the Launcher): `plan` is the dry run of the
+     *  install or update with `--reopen`, `run` does it, the example to open afterwards with it. A Paperboat too old
+     *  for it, whose dry run fails or has no `ends`, leaves the key that opens the Launcher. */
+    reopen?: {
+      /** This app's id. */
+      app: string;
+      plan: (needs: NeedsApp) => Promise<unknown>;
+      run: (needs: NeedsApp, example: string) => Promise<unknown>;
+      /** Something is still calculating here. */
+      working?: () => boolean;
+    };
+  };
 }): {
   /** The offer's dialog, while one is asked for: the app draws it, inside its own help id. */
   offer: ReactNode;
@@ -70,7 +84,7 @@ export function useExampleOffer({
   openExample: (id: string) => Promise<void>;
 } {
   const [offer, setOffer] = useState<OfferedExample | null>(null);
-  const [newer, setNewer] = useState<NeedsApp | null>(null);
+  const [newer, setNewer] = useState<{ needs: NeedsApp; id: string; reopen?: Reopens } | null>(null);
   const offers = useRef(0);
   const ask = (o: Omit<OfferedExample, "key" | "adds" | "label">) => {
     const key = ++offers.current;
@@ -96,8 +110,14 @@ export function useExampleOffer({
     if (!said) {
       const needs = app && appOffer(answer);
       if (needs) {
+        const can = !app.guest && !needs.paperboat ? app.reopen : undefined;
+        const ends = can && reopenEnds(await can.plan(needs).catch(() => null));
         setOffer(null);
-        setNewer(needs);
+        setNewer({
+          needs,
+          id,
+          ...(can && ends && { reopen: { self: needs.app === can.app, ends, working: can.working?.() } }),
+        });
       }
       return undefined;
     }
@@ -143,13 +163,15 @@ export function useExampleOffer({
   const appAsked =
     newer &&
     createElement(AppOffer, {
-      needs: newer,
+      needs: newer.needs,
       inApp: true,
       guest: app?.guest,
       paperboatKey: "Update Paperboat",
+      ...(newer.reopen && { reopen: newer.reopen }),
       onOk: () => {
         setNewer(null);
-        app?.open(newer);
+        if (newer.reopen) void app?.reopen?.run(newer.needs, newer.id).catch(failed);
+        else app?.open(newer.needs);
       },
       onClose: () => setNewer(null),
     });
