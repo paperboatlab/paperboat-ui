@@ -26,9 +26,33 @@ export function applyScale(scale: Scale, root: { style: CSSStyleDeclaration } = 
 
 /**
  * The CSS zoom on the page (a browser tab not at Default), else 1. A point from an event or a rect is in the
- * screen's pixels: divide it by this before it becomes a `left` or `top` inside the page.
+ * screen's pixels: divide it by this before it becomes a `left` or `top` inside the page, or take `placeIn`.
  */
 export const pageZoom = () => (typeof document === "undefined" ? 1 : Number(document.documentElement.style.zoom) || 1);
+
+type ScreenRect = { left: number; top: number; right: number; bottom: number };
+type ScreenPoint = { x: number; y: number };
+/** A rectangle's place in the page's own pixels. */
+export type Placed = ScreenRect & { width: number; height: number };
+
+/**
+ * Where a rectangle or a point of the screen (a `getBoundingClientRect`, an event's `clientX` and `clientY`) is inside
+ * `host`, from its left and top edge, in the page's own pixels: what a `left`, a `top` or a `width` in it takes. At an
+ * interface scale in a browser tab those are not the screen's. A host that scrolls: add its `scrollLeft` and
+ * `scrollTop` for what stands on its content. What is drawn on a React Flow canvas, or handed to `Search`, stays in the
+ * screen's pixels.
+ */
+export function placeIn(host: Element, at: ScreenRect): Placed;
+export function placeIn(host: Element, at: ScreenPoint): ScreenPoint;
+export function placeIn(host: Element, at: ScreenRect | ScreenPoint): Placed | ScreenPoint {
+  const from = host.getBoundingClientRect(),
+    zoom = (host as Element & { currentCSSZoom?: number }).currentCSSZoom || pageZoom(),
+    x = (n: number) => (n - from.left) / zoom,
+    y = (n: number) => (n - from.top) / zoom;
+  if (!("left" in at)) return { x: x(at.x), y: y(at.y) };
+  const [left, top, right, bottom] = [x(at.left), y(at.top), x(at.right), y(at.bottom)];
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+}
 
 /** Applies the scale at start and on every change. */
 export function useScale(scale: Scale) {
