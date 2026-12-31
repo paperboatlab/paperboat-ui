@@ -4,6 +4,8 @@
 import { createElement, type ReactNode, useRef, useState } from "react";
 import { type Example, installOffer, offeredAddons, type OfferedAddon, offeredLabel } from "../commands/commands.ts";
 import { kitToast } from "../feedback/catalogue.ts";
+import { withDetails } from "../feedback/details.ts";
+import type { ToastNews } from "../feedback/toastModel.ts";
 import type { useToasts } from "../feedback/Toasts.tsx";
 import { shell } from "../workspace/workspaceModel.ts";
 import { ExampleOffer, type ExampleOfferAdapter } from "./ExampleOffer.tsx";
@@ -151,9 +153,15 @@ export function useExampleOffer({
 export const exampleCopied = (name: string, path: string, into: "folder" | "hub" = "folder") =>
   kitToast(into === "hub" ? "kit.msg.example-in-hub" : "kit.msg.example-copied", { name, path });
 
-/** An example isn't copied, and why. */
-export const exampleNotCopied = (name: string, cause: unknown) =>
-  kitToast("kit.msg.example-not-copied", { name, error: cause instanceof Error ? cause.message : String(cause) });
+/** An example isn't copied, and why: the first line of it, with Details for all, and the server's own Learn more when
+ *  the refusal names one. */
+export function exampleNotCopied(name: string, cause: unknown): ToastNews {
+  const e = cause as (Error & { help?: string; msg?: string }) | undefined;
+  return {
+    ...withDetails(e?.message ?? String(cause), (error) => kitToast("kit.msg.example-not-copied", { name, error })),
+    ...(e?.help ? { help: e.help, ...(e.msg ? { msg: e.msg } : {}) } : {}),
+  };
+}
 
 /** An example banner's Copy: into `from`, the folder the example was opened from (or one the app asked for), else into
  *  one picked as Open folder… picks it, else `ask`ed by the app, which calls this again with what was typed. It says how

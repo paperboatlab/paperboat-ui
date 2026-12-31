@@ -12,7 +12,7 @@ Object.assign(globalThis, { window: dom.window, document: dom.window.document, I
 const out = path.join(import.meta.dirname, "../node_modules/.cache/use-example-offer-test.mjs");
 await build({
   stdin: {
-    contents: 'export { copyExampleTo, useExampleOffer } from "./src/offers/useExampleOffer.ts";',
+    contents: 'export { copyExampleTo, exampleNotCopied, useExampleOffer } from "./src/offers/useExampleOffer.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -24,7 +24,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { copyExampleTo, useExampleOffer } = await import(pathToFileURL(out).href);
+const { copyExampleTo, exampleNotCopied, useExampleOffer } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -225,4 +225,19 @@ test("the banner's Copy goes where the example came from, else to a folder picke
     "copy ~/copy",
     "failed: Couldn't copy Furuta Lab, ~/copy/furuta is in the way",
   ]);
+});
+
+test("a refused copy says its first line, keeps the rest behind Details and the server's own Learn more", () => {
+  const refused = Object.assign(new Error("paperboat: the folder is not empty:\n  furuta/notes.md"), {
+    help: "https://docs.example/msg",
+    msg: "julix.msg.hub-folder-taken",
+  });
+  const t = exampleNotCopied("Furuta Lab", refused);
+  assert.equal(t.detail, "the folder is not empty");
+  assert.deepEqual(
+    t.actions?.map((a: { label: string }) => a.label),
+    ["Details"],
+  );
+  assert.deepEqual([t.help, t.msg], [refused.help, refused.msg]);
+  assert.equal(exampleNotCopied("Furuta Lab", "no room").msg, "kit.msg.example-not-copied");
 });
