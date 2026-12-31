@@ -192,11 +192,17 @@
   display: flex; flex-direction: column; gap: 2px; min-width: 0;
 }
 .make-from { display: flex; gap: 8px; align-items: center; padding: 2px 4px 6px; }
+/* a path is never cut, since its end tells files apart: what takes it goes under it where the two don't fit in one
+   line, and only a path longer than the row breaks (the 44px are the box and the icon before it, with their gaps) */
+.make-files .choice-list.line .choice-row { flex-wrap: wrap; row-gap: 0; }
+.make-files .choice-list.line .choice-head { max-width: calc(100% - 44px); white-space: normal; overflow-wrap: anywhere; }
 .make-becomes { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
-.make-becomes th, .make-becomes td { padding-left: var(--space-3); padding-right: var(--space-3); }
+/* one gap between two columns, not two: with a scroll bar in the window the names still stand on one line */
+.make-becomes th, .make-becomes td { padding-left: var(--space-3); padding-right: 0; }
+.make-becomes th:last-child, .make-becomes td:last-child { padding-right: var(--space-3); }
 .make-becomes td.v { font-size: var(--size-2xs); }
-.pp-addons.make-becomes td { white-space: normal; vertical-align: baseline; }  /* For and From about as wide as their words, */
-.pp-addons.make-becomes td.name { width: 100%; overflow-wrap: anywhere; }      /* Name the rest, wrapping in it */
+.pp-addons.make-becomes td { white-space: normal; vertical-align: baseline; }  /* each column as wide as its words ask, */
+.pp-addons.make-becomes td.name { overflow-wrap: anywhere; min-width: 8ch; }   /* a long name wraps, a short one stays whole */
 .make-licence { display: flex; align-items: center; gap: 10px; }
 .make-licence .select-wrap { flex: none; }  /* the licence's whole name: the words beside it wrap */
 .make-licence small { color: var(--text-muted); font-size: var(--size-2xs); }
