@@ -108,7 +108,10 @@ export function viewTable(v: PlotView): TomlTable {
 /** A trace as drawn: its unit as shown, the conversion to it, its axis, its colour slot and dash. */
 export type Drawn = {
   trace: Trace;
+  /** Its own, "" without one: also where its axis has another curve's (`axisUnits`). */
   unit: string;
+  /** Shown in another unit than it was recorded in. */
+  converted?: boolean;
   conv: { scale: number; offset: number };
   /** The uPlot scale it is on: `y`, `y2`… one per unit. */
   scale: string;
@@ -122,6 +125,15 @@ export type Drawn = {
 
 /** One axis per unit, in the order the units first come. `side` for the axes layout; `lane` for lanes, top first. */
 export type Axis = { scale: string; unit: string; side: "left" | "right"; lane: number };
+
+/** The unit of the axis (or lane) each of these curves is on, in their order: its own, but a curve without one (`none`)
+ * goes with the others where they all have one and the same, and each is shown in it as recorded: a number without a
+ * unit can't be read beside converted ones. */
+export function axisUnits(curves: readonly { unit: string; converted?: boolean }[], none = ""): string[] {
+  const others = curves.filter((c) => c.unit !== none);
+  const shared = others.every((c) => !c.converted && c.unit === others[0].unit) ? others[0]?.unit : undefined;
+  return curves.map((c) => (c.unit === none ? (shared ?? none) : c.unit));
+}
 
 /** At most this many axes side by side; past it the units take a lane each. */
 export const MAX_AXES = 3;
@@ -169,7 +181,8 @@ export function drawnOf(
       const unit = shownUnit(trace.unit, view.displayUnits[id]);
       const line = opts.line?.(id, trace.file);
       const dash = line ? (line.dashed ? dashOf(1) : []) : dashOf(trace.file);
-      out.push({ trace, unit, conv: conversion(trace.unit, unit)!, slot: line?.colour ?? slot, dash });
+      const converted = unit !== trace.unit;
+      out.push({ trace, unit, converted, conv: conversion(trace.unit, unit)!, slot: line?.colour ?? slot, dash });
     }
   });
   for (const trace of opts.differences ?? []) {
@@ -182,15 +195,19 @@ export function drawnOf(
     out.push({
       trace,
       unit: `Δ ${unit}`,
+      converted: unit !== trace.unit,
       conv: { scale: c.scale, offset: 0 },
       slot,
       dash: [1.5, 3],
       diff: true,
     });
   }
-  const units = [...new Set(out.map((d) => d.unit))];
+  // A difference is a curve of its own kind: one of a signal without a unit goes with the other differences.
+  const curves = (diff: boolean) => out.filter((d) => !!d.diff === diff);
+  const on = [...axisUnits(curves(false)), ...axisUnits(curves(true), "Δ ")]; // `out` has the differences last
+  const units = [...new Set(on)];
   const axes = axesOf(units, opts.layout ?? "axes");
-  return { drawn: out.map((d) => ({ ...d, scale: axes[units.indexOf(d.unit)].scale })), axes };
+  return { drawn: out.map((d, i) => ({ ...d, scale: axes[units.indexOf(on[i])].scale })), axes };
 }
 
 /** A drawn trace's value at `x`, in its unit as shown; `end` is the run's last time (a `hold` trace's value lasts). */

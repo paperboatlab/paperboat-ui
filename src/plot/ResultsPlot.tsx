@@ -39,6 +39,7 @@ import { usePlotPointer } from "./core/pointer.ts";
 import { scaleOf, sharpCanvas } from "./core/zoom.ts";
 import {
   axisName,
+  axisUnits,
   bitIdentical,
   type Drawn,
   difference,
@@ -436,7 +437,11 @@ export function ResultsPlot({
   const liveCfg = useLatest({ span: liveSpan, window: liveWindow });
   const viewRef = useLatest(view);
   const bands = useRef<Range[]>([]);
-  // The view's y ranges (by unit) as zoom by scale, once the axes are known.
+  /** What a y range set by hand is kept by (`zoom.y`): in time its axis' unit, so that it stays with that unit as
+   * axes come and go; in x–y and fft the one scale. */
+  const zoomKey = (scale: string) =>
+    mode === "time" ? (axesRef.current.find((a) => a.scale === scale)?.unit ?? scale) : scale;
+  // The view's y ranges (by unit), until the user sets others.
   const yFromView = useRef(view.y);
   useEffect(() => {
     yFromView.current = view.y;
@@ -759,7 +764,7 @@ export function ResultsPlot({
     const yRange =
       (k: number, scale: string, unit: string): uPlot.Scale.Range =>
       () => {
-        const z = zoom.current.y[scale] ?? (laned ? null : (yFromView.current[unit] ?? null));
+        const z = zoom.current.y[zoomKey(scale)] ?? (laned ? null : (yFromView.current[unit] ?? null));
         let lo: number | null = null,
           hi: number | null = null;
         if (mode === "time") {
@@ -901,7 +906,7 @@ export function ResultsPlot({
             const box = applyBoxZoom(u, yScaleKeys());
             if (!box) return;
             zoom.current.x = box.x;
-            for (const [k, r] of Object.entries(box.y)) zoom.current.y[k] = r;
+            for (const [k, r] of Object.entries(box.y)) zoom.current.y[zoomKey(k)] = r;
             if (mode === "fft") setFftSpan(null);
             u.redraw(true);
             moved();
@@ -936,7 +941,7 @@ export function ResultsPlot({
               ? []
               : mode === "time"
                 ? yKeys
-                : [{ ...y0, unit: mode === "fft" ? "dB" : units(pairs.map((p) => p.y.unit)) }];
+                : [{ ...y0, unit: mode === "fft" ? "dB" : units(axisUnits(pairs.map((p) => p.y))) }];
             // A screen writes its units in its corners itself (the instrument's chrome).
             if (!screen) drawUnits(u, shownAxes, xTitle(), ink);
             if (mode === "xy" && screen)
@@ -1031,7 +1036,7 @@ export function ResultsPlot({
       } else zoom.current.x = r;
     },
     setY: (key, r) => {
-      zoom.current.y[key] = r;
+      zoom.current.y[zoomKey(key)] = r;
     },
     keep: () => {
       const { x, y } = zoom.current;
@@ -1134,7 +1139,7 @@ export function ResultsPlot({
   const current = (): PlotView => {
     const y: Record<string, Range> = {};
     for (const a of axes) {
-      const r = zoom.current.y[a.scale] ?? view.y[a.unit];
+      const r = zoom.current.y[zoomKey(a.scale)] ?? view.y[a.unit];
       if (r && !laned) y[a.unit] = r;
     }
     return { ...view, x: mode === "time" ? zoom.current.x : null, y, cursors };
@@ -1168,7 +1173,7 @@ export function ResultsPlot({
     const y: Record<string, Range> = {};
     for (const a of axes) {
       // In lanes a scale's range spans every lane: only a zoom the user made is a lane's own.
-      const r = laned ? zoom.current.y[a.scale] : scaleRange(a.scale);
+      const r = laned ? zoom.current.y[zoomKey(a.scale)] : scaleRange(a.scale);
       if (r) y[a.scale] = r;
     }
     return drawnFigure(drawn, axes, {

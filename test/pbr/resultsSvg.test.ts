@@ -292,3 +292,48 @@ test("resultsFigure: a caller takes the names and draws without them; px thins a
   assert.ok(thinned.series[0].x.length <= 3 * 100 + 4, `${thinned.series[0].x.length} points`);
   assert.ok(fig.series[0].x.length > thinned.series[0].x.length);
 });
+
+test("the picture: a set point without a unit on the speed's axis, its name with none; x–y too", async () => {
+  const run = new LiveResults({
+    results: {
+      table: [{ id: "main", kind: "variable" }],
+      signal: [
+        { id: "t2", table: "main", name: "Time again", unit: "s" },
+        { id: "set", table: "main", name: "Set point" },
+        { id: "w", table: "main", name: "Speed", unit: "rad/s" },
+      ],
+    },
+  });
+  run.append("main", [
+    [0, 0, 10, 0],
+    [1, 1, 10, 8],
+    [2, 2, 10, 10],
+  ]);
+  const fig = await resultsFigure(run, { view: { signals: ["set", "w"] } });
+  assert.deepEqual(
+    fig.axes.map((a) => a.unit),
+    ["rad/s"],
+  );
+  // one range for both: the set point at the height the speed settles at
+  assert.ok(fig.axes[0]!.range[0] < 0 && fig.axes[0]!.range[1] > 10, `${fig.axes[0]!.range}`);
+  assert.deepEqual(
+    fig.series.map((s) => s.axis),
+    [0, 0],
+  );
+  assert.deepEqual(
+    fig.legend.map((l) => [l.label, l.unit]),
+    [
+      ["Set point", ""],
+      ["Speed", "rad/s"],
+    ],
+  );
+  const xy = await resultsFigure(run, { view: { mode: "xy", signals: ["t2", "set", "w"] } });
+  assert.deepEqual(
+    xy.axes.map((a) => a.unit),
+    ["rad/s"],
+  );
+  assert.deepEqual(
+    xy.series.map((s) => s.axis),
+    [0, 0],
+  );
+});

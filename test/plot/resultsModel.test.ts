@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   axesOf,
+  axisUnits,
   bitIdentical,
   difference,
   displayUnitsOf,
@@ -138,6 +139,103 @@ test("drawn: an axis per unit as shown, a colour per signal, the compared file d
   assert.deepEqual(
     drawnOf(traces, view, { layout: "lanes" }).axes.map((x) => x.lane),
     [0, 1, 2],
+  );
+});
+
+test("a curve without a unit: on the others' axis where they all have one unit, else its own", () => {
+  const of = (...units: string[]) => axisUnits(units.map((unit) => ({ unit })));
+  assert.deepEqual(of("", "rad/s"), ["rad/s", "rad/s"]);
+  assert.deepEqual(of("rad/s", "", "rad/s", ""), ["rad/s", "rad/s", "rad/s", "rad/s"]);
+  assert.deepEqual(of("", "rad/s", "A"), ["", "rad/s", "A"]);
+  assert.deepEqual(of("", ""), ["", ""]);
+  assert.deepEqual(of("rad/s", "A"), ["rad/s", "A"]);
+  // "1" is a unit: it says the number is dimensionless
+  assert.deepEqual(of("1", "rad/s"), ["1", "rad/s"]);
+  assert.deepEqual(of("", "1"), ["1", "1"]);
+  // one of the others shown in another unit than recorded: a number without a unit can't be read beside it
+  assert.deepEqual(axisUnits([{ unit: "" }, { unit: "rpm", converted: true }]), ["", "rpm"]);
+  assert.deepEqual(axisUnits([{ unit: "" }, { unit: "rpm" }, { unit: "rpm", converted: true }]), ["", "rpm", "rpm"]);
+});
+
+/** A speed controller's run: its set point, a number without a unit, the speed it settles at, and a current. */
+const controlled = (title = "Speed control", speed: { display_unit?: string } = {}) => {
+  const t = [0, 1, 2, 3];
+  const run = new LiveResults({
+    title,
+    results: {
+      table: [{ id: "main", kind: "variable" }],
+      signal: [
+        { id: "set", table: "main", name: "Set point" },
+        { id: "w", table: "main", name: "Speed", unit: "rad/s", ...speed },
+        { id: "i", table: "main", name: "Current", unit: "A" },
+      ],
+    },
+  });
+  run.append(
+    "main",
+    t.map((at, k) => [at, 10, [0, 6, 9, 10][k]!, [2, 1, 0.5, 0.4][k]!]),
+  );
+  return run;
+};
+
+test("a curve without a unit: the axis says the others' unit, the curve none; it follows each curve in and out", async () => {
+  const r = controlled();
+  const traces = await loadTraces(r, 0, ["set", "w", "i"]);
+  const plot = (signals: string[], opts: Parameters<typeof drawnOf>[2] = {}, displayUnits = {}) => {
+    const view = { ...viewFrom({ signals }, r), displayUnits };
+    const { drawn, axes } = drawnOf(traces, view, opts);
+    return {
+      units: drawn.map((d) => d.unit),
+      axes: axes.map((a) => a.unit),
+      on: drawn.map((d) => axes.find((a) => a.scale === d.scale)!.unit),
+      lanes: axes.map((a) => a.lane),
+    };
+  };
+  // the set point alone: nothing has a unit, as before
+  assert.deepEqual(plot(["set"]).axes, [""]);
+  // beside the speed: one axis, in rad/s, and the set point's own unit is still none
+  assert.deepEqual(plot(["set", "w"]), { units: ["", "rad/s"], axes: ["rad/s"], on: ["rad/s", "rad/s"], lanes: [0] });
+  // the current comes: two units, so the set point has an axis of its own again
+  assert.deepEqual(plot(["set", "w", "i"]).axes, ["", "rad/s", "A"]);
+  assert.deepEqual(plot(["set", "w", "i"]).on, ["", "rad/s", "A"]);
+  // and goes: shared again
+  assert.deepEqual(plot(["set", "w"]).on, ["rad/s", "rad/s"]);
+  // lanes: it stands in the speed's lane
+  assert.deepEqual(plot(["set", "w"], { layout: "lanes" }).lanes, [0]);
+  assert.deepEqual(plot(["set", "w", "i"], { layout: "lanes" }).lanes, [0, 1, 2]);
+  // the speed shown in rpm: 10 beside 95 would say the set point is missed, so it keeps its own axis
+  assert.deepEqual(plot(["set", "w"], {}, { w: "rpm" }).on, ["", "rpm"]);
+  assert.deepEqual(plot(["set", "w"], {}, { w: "rad/s" }).on, ["rad/s", "rad/s"]);
+  // the unit its file shows it in counts the same
+  const asked = controlled("In rpm", { display_unit: "rpm" });
+  const shown = drawnOf(await loadTraces(asked, 0, ["set", "w"]), viewFrom({ signals: ["set", "w"] }, asked));
+  assert.deepEqual(
+    shown.axes.map((a) => a.unit),
+    ["", "rpm"],
+  );
+});
+
+test("a curve without a unit: its difference goes with the other differences", async () => {
+  const [a, b] = [controlled(), controlled("Again")];
+  const first = await loadTraces(a, 0, ["set", "w"]);
+  const other = await loadTraces(b, 1, ["set", "w"]);
+  const differences = [difference(first[0]!, other[0]!), difference(first[1]!, other[1]!)];
+  const view = viewFrom({ signals: ["set", "w"] }, a);
+  const { drawn, axes } = drawnOf([...first, ...other], view, { differences });
+  assert.deepEqual(
+    axes.map((x) => x.unit),
+    ["rad/s", "Δ rad/s"],
+  );
+  assert.deepEqual(
+    drawn.map((d) => [d.trace.key, d.unit, d.scale]),
+    [
+      ["0:set", "", "y"],
+      ["1:set", "", "y"],
+      ["0:w", "rad/s", "y"],
+      ["1:w", "rad/s", "y"],
+      ["Δ1:set", "Δ ", "y2"],
+      ["Δ1:w", "Δ rad/s", "y2"],
+    ],
   );
 });
 
