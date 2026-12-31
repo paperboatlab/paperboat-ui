@@ -166,7 +166,7 @@ test("a file with no ending is saved under the name typed, and never over a fold
     [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
       /^(Save|Replace)$/.test(b.textContent?.trim() ?? ""),
     )!;
-  assert.equal(document.querySelector(".tag"), null, "no type to show");
+  assert.equal(document.querySelector(".tag")?.textContent, undefined, "no type to show");
   await type("COPYING");
   assert.equal(key().textContent, "Save");
   await act(async () => key().click());
