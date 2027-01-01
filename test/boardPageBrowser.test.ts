@@ -312,3 +312,88 @@ test(
     assert.deepEqual((await of("plot")).at, [0, 4]);
   },
 );
+
+test(
+  "bare: hovering an editable card shows its full box outline alongside the corner, never when read-only",
+  options,
+  async () => {
+    const before = (id: string) =>
+      ev<{ content: string; opacity: string; boxShadow: string; pointerEvents: string; borderRadius: string }>(
+        `(() => { const s = getComputedStyle(document.querySelector('.board-cell[data-card="${id}"]'), "::before");
+          return { content: s.content, opacity: s.opacity, boxShadow: s.boxShadow, pointerEvents: s.pointerEvents, borderRadius: s.borderRadius }; })()`,
+      );
+    const gripOpacity = (id: string) =>
+      ev<string>(`getComputedStyle(document.querySelector('.board-cell[data-card="${id}"] .board-cell-grip')).opacity`);
+
+    // read-only bare Board: no box outline and no grip on hover
+    await open(1, "&bare");
+    const roBox = await rect(`.board-cell[data-card="plot"]`);
+    await mouse("mouseMoved", roBox.x + roBox.w / 2, roBox.y + roBox.h / 2);
+    await page.settle();
+    assert.equal((await before("plot")).content, "none");
+    assert.equal(await ev(`document.querySelectorAll('.board-cell-grip').length`), 0);
+
+    // editable bare Board, plain (non-live) cards: hidden at rest, shown on hover alongside the corner
+    await ev(`document.querySelector(".try-keys button").click()`);
+    await page.until(`!!document.querySelector(".board-grid.arranging.bare")`);
+    await mouse("mouseMoved", 1, 1);
+    await page.settle();
+    assert.equal(await gripOpacity("plot"), "0");
+    assert.notEqual((await before("plot")).content, "none");
+    assert.equal((await before("plot")).opacity, "0");
+
+    const plot = await rect(`.board-cell[data-card="plot"]`);
+    await mouse("mouseMoved", plot.x + plot.w / 2, plot.y + plot.h / 2);
+    await page.until(
+      `(() => { const s = getComputedStyle(document.querySelector('.board-cell[data-card="plot"]'), "::before"); return s.content !== "none" && s.opacity === "1"; })()`,
+    );
+    const shown = await before("plot");
+    assert.equal(await gripOpacity("plot"), "1");
+    assert.notEqual(shown.boxShadow, "none");
+    assert.equal(shown.pointerEvents, "none");
+    assert.equal(shown.borderRadius, "8px");
+
+    // grip remains directly hit-testable above the box outline
+    const grip = await rect(`.board-cell[data-card="plot"] .board-cell-grip`);
+    assert.equal(
+      await ev<boolean>(
+        `!!document.elementFromPoint(${grip.x + grip.w / 2}, ${grip.y + grip.h / 2})?.closest('.board-cell-grip')`,
+      ),
+      true,
+    );
+
+    // keyboard focus-visible on the card uses the focus ring alone (no double border)
+    await mouse("mouseMoved", 1, 1);
+    await page.key("Tab");
+    await ev(`document.querySelector('.board-cell[data-card="plot"]').focus()`);
+    await page.settle();
+    const focused = await ev<boolean>(
+      `document.querySelector('.board-cell[data-card="plot"]').matches(':focus-visible')`,
+    );
+    assert.equal(focused, true);
+    assert.equal((await before("plot")).opacity, "0");
+
+    // editable bare Board, live cards: hovering inside shows the box outline with the grip,
+    // while .board-cell-edge still stays hidden until hovering the edge band
+    await open(1, "&bare&live");
+    await ev(`document.querySelector(".try-keys button").click()`);
+    await page.until(`!!document.querySelector(".board-cell-band")`);
+    const live = await rect(`.board-cell[data-card="plot"]`);
+    await mouse("mouseMoved", live.x + live.w / 2, live.y + live.h / 2);
+    await page.until(
+      `(() => { const s = getComputedStyle(document.querySelector('.board-cell[data-card="plot"]'), "::before"); return s.content !== "none" && s.opacity === "1"; })()`,
+    );
+    assert.equal(await gripOpacity("plot"), "1");
+    assert.equal(
+      await ev<string>(
+        `getComputedStyle(document.querySelector('.board-cell[data-card="plot"] .board-cell-edge')).opacity`,
+      ),
+      "0",
+    );
+    await mouse("mouseMoved", live.x + 1, live.y + live.h / 2);
+    await page.until(
+      `getComputedStyle(document.querySelector('.board-cell[data-card="plot"] .board-cell-edge')).opacity === "1"`,
+    );
+    assert.equal((await before("plot")).opacity, "1");
+  },
+);
