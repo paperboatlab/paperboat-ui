@@ -260,7 +260,7 @@
   flex: none; width: 22px; height: 22px; box-sizing: border-box; display: grid; place-items: center;
   border: 1px dashed var(--line-strong); border-radius: var(--radius-round); color: var(--text-muted);
 }
-.pb-people-invite .pb-icon { width: 13px; height: 13px; }
+.pb-people-row .pb-people-invite .pb-icon { width: 13px; height: 13px; }
 .pb-people-gone { padding: var(--space-4); }
 .pb-people-gone p { margin: 0; font-size: var(--size-sm); }
 .pb-people-gone p + p { margin-top: var(--space-1); color: var(--text-muted); }
@@ -271,7 +271,7 @@
   flex: 1 1 300px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
   gap: 14px 18px;
 }
-.pb-invite-form > span:not(.pb-invite-label) { min-width: 0; }
+.pb-invite .pb-invite-form > span:not(.pb-invite-label) { min-width: 0; }
 .pb-invite-label { font-size: var(--size-sm); color: var(--text-muted); }
 .pb-invite-link code {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--size-xs) var(--font-mono);

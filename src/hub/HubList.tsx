@@ -37,7 +37,7 @@ export function HubList({
             label={label}
             flush
             single
-            chosen={hubs.some((h) => h.id === chosen) ? [chosen!] : []}
+            chosen={chosen !== undefined && hubs.some((h) => h.id === chosen) ? [chosen] : []}
             onChoose={(_, id) => onChoose(id)}
             items={hubs.map((h) => ({
               id: h.id,

@@ -77,6 +77,184 @@ const glyphOf = (e: RecentEntry) =>
     <FileIcon name={e.path} kind={e.kind === "folder" ? "folder" : "file"} className="ws-glyph" />
   );
 
+function shownRecent(app: string, recent: readonly RecentEntry[], hubs: boolean, hubOnly?: boolean) {
+  const shown = recentFor({ version: 1, recent: [...recent] }, app.toLowerCase(), {
+    hubs: hubs || !!hubOnly,
+    folders: !hubOnly,
+  });
+  const isListed = (opening: Opening | null | undefined) =>
+    [...(hubOnly ? shown.hubs : shown.folders), ...(hubOnly ? [] : shown.hubs), ...shown.files].some((e) =>
+      isOpening(opening, e),
+    );
+  return { shown, isListed };
+}
+
+type StartRowProps = {
+  icon: ReactNode;
+  name: ReactNode;
+  detail: ReactNode;
+  title?: string;
+  end?: ReactNode;
+  disabled?: boolean;
+  onClick: () => void;
+};
+
+function Row({
+  icon,
+  name,
+  detail,
+  title,
+  end,
+  disabled,
+  opening,
+  busy,
+  bad,
+  onClick,
+}: StartRowProps & { opening?: boolean; busy?: boolean; bad?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={`start-rec${opening ? " opening" : ""}`}
+      title={title}
+      disabled={disabled}
+      aria-busy={busy || undefined}
+      onClick={onClick}
+    >
+      {icon}
+      <span>
+        <b>{name}</b>
+        <small className={bad ? "bad" : undefined} role={bad ? "alert" : undefined}>
+          {detail}
+        </small>
+      </span>
+      {end !== undefined && <em>{end}</em>}
+    </button>
+  );
+}
+
+/** One row on a Start page: a recent entry, or an app's own row (such as a station's flows). */
+export function StartRow(props: StartRowProps) {
+  return <Row {...props} />;
+}
+
+/**
+ * "Opening…", "Couldn't open…" and Cancel for something being opened that is not in the recent list.
+ * The spinner comes after 0.3 s and Cancel after 2 s, as on `Start`.
+ */
+export function StartOpening({
+  app,
+  hubs,
+  hubOnly,
+  recent,
+  opening,
+}: {
+  /** The app's name: "Julix". */
+  app: string;
+  /** Malachite is installed: the Hubs group is shown. */
+  hubs: boolean;
+  /** Works in hubs only (Malachite): folders are left out. */
+  hubOnly?: boolean;
+  /** The shared recent list, as read (`recentFor` picks what this app shows). */
+  recent: readonly RecentEntry[];
+  /** A workspace on its way (`useOpening`). */
+  opening?: Opening | null;
+}) {
+  const { isListed } = shownRecent(app, recent, hubs, hubOnly);
+  const busy = !!opening && !opening.error;
+  const slow = useAfter(busy, SPIN_AFTER);
+  const long = useAfter(busy, SAY_AFTER);
+  if (!opening || isListed(opening)) return null;
+  return (
+    <>
+      {(opening.error || slow) && (
+        <div className={`start-opening${opening.error ? " bad" : ""}`} role={opening.error ? "alert" : "status"}>
+          {opening.error ? <Icon name="error" /> : <Spinner size={16} />}
+          <span>
+            <b>{opening.error ? `Couldn't open ${opening.name}` : `Opening ${opening.name}…`}</b>
+            {opening.error && <small>{opening.error}</small>}
+          </span>
+        </div>
+      )}
+      {long && <OpenMore opening={opening} className="start-more" />}
+    </>
+  );
+}
+
+/**
+ * The Recent groups (Folders, Hubs, Files) with headings and lists, or "Nothing opened yet…".
+ * An entry being opened shows its spinner after 0.3 s and detail/Cancel under the row after 2 s.
+ */
+export function StartRecent({
+  app,
+  hubs,
+  hubOnly,
+  recent,
+  home,
+  now = Date.now() / 1000,
+  opening,
+  onRecent,
+}: {
+  /** The app's name: "Julix". */
+  app: string;
+  /** Malachite is installed: the Hubs group is shown. */
+  hubs: boolean;
+  /** Works in hubs only (Malachite): only hubs and files are shown. */
+  hubOnly?: boolean;
+  /** The shared recent list, as read (`recentFor` picks what this app shows). */
+  recent: readonly RecentEntry[];
+  /** The home folder, shown as ~. */
+  home?: string;
+  /** Seconds since 1970, for "2 h ago". */
+  now?: number;
+  /** A workspace on its way (`useOpening`): its entry says so, the other rows wait; a failure is said there. */
+  opening?: Opening | null;
+  onRecent: (entry: RecentEntry) => void;
+}) {
+  const { shown } = shownRecent(app, recent, hubs, hubOnly);
+  const busy = !!opening && !opening.error;
+  const slow = useAfter(busy, SPIN_AFTER);
+  const long = useAfter(busy, SAY_AFTER);
+  const group = (title: string, rows: RecentEntry[]) =>
+    rows.length > 0 && (
+      <div className="start-group">
+        <h3 className="start-glab">{title}</h3>
+        <ul className="start-list" aria-label={title}>
+          {rows.map((e) => {
+            const mine = isOpening(opening, e);
+            const said = mine && opening && (opening.error ?? (slow ? `Opening ${opening.name}…` : ""));
+            return (
+              <li key={`${e.kind}:${e.path}`}>
+                <Row
+                  icon={mine && slow ? <Spinner size={16} /> : glyphOf(e)}
+                  name={baseName(e.path)}
+                  detail={said || tilde(e.path, home)}
+                  title={e.path}
+                  end={when(e.at, now)}
+                  disabled={busy}
+                  opening={mine}
+                  busy={mine && busy}
+                  bad={!!(mine && opening?.error)}
+                  onClick={() => onRecent(e)}
+                />
+                {mine && long && opening && <OpenMore opening={opening} className="start-more" />}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  const none = !shown.folders.length && !shown.hubs.length && !shown.files.length;
+  return none ? (
+    <p className="start-none">Nothing opened yet: what you open shows here.</p>
+  ) : (
+    <>
+      {group(hubOnly ? "Hubs" : "Folders", hubOnly ? shown.hubs : shown.folders)}
+      {!hubOnly && group("Hubs", shown.hubs)}
+      {group("Files", shown.files)}
+    </>
+  );
+}
+
 /**
  * The Start page, in the bay while the app has no workspace: what it can open (one primary: Open folder…;
  * a hub-only app's is Open a hub…), the drop hint, and Recent: Folders, Hubs, Files, newest first.
@@ -132,16 +310,7 @@ export function Start({
   drops?: string;
 }) {
   const [over, setOver] = useState(false);
-  const shown = recentFor({ version: 1, recent: [...recent] }, app.toLowerCase(), {
-    hubs: hubs || !!hubOnly,
-    folders: !hubOnly,
-  });
-  const busy = !!opening && !opening.error,
-    slow = useAfter(busy, SPIN_AFTER),
-    long = useAfter(busy, SAY_AFTER);
-  const listed = [...(hubOnly ? shown.hubs : shown.folders), ...(hubOnly ? [] : shown.hubs), ...shown.files].some((e) =>
-    isOpening(opening, e),
-  );
+  const busy = !!opening && !opening.error;
   const folderKey = (
     <Key
       key="folder"
@@ -155,43 +324,6 @@ export function Start({
       Open folder…
     </Key>
   );
-  const group = (title: string, rows: RecentEntry[]) =>
-    rows.length > 0 && (
-      <div className="start-group">
-        <div className="start-glab">{title}</div>
-        {rows.map((e) => {
-          const mine = isOpening(opening, e),
-            said = mine && opening && (opening.error ?? (slow ? `Opening ${opening.name}…` : ""));
-          return [
-            <button
-              key={`${e.kind}:${e.path}`}
-              type="button"
-              className={`start-rec${mine ? " opening" : ""}`}
-              title={e.path}
-              disabled={busy}
-              aria-busy={(mine && busy) || undefined}
-              onClick={() => onRecent(e)}
-            >
-              {mine && slow ? <Spinner size={16} /> : glyphOf(e)}
-              <span>
-                <b>{baseName(e.path)}</b>
-                <small
-                  className={mine && opening?.error ? "bad" : undefined}
-                  role={mine && opening?.error ? "alert" : undefined}
-                >
-                  {said || tilde(e.path, home)}
-                </small>
-              </span>
-              <em>{when(e.at, now)}</em>
-            </button>,
-            mine && long && opening && (
-              <OpenMore key={`${e.kind}:${e.path}:more`} opening={opening} className="start-more" />
-            ),
-          ];
-        })}
-      </div>
-    );
-  const none = !shown.folders.length && !shown.hubs.length && !shown.files.length;
   return (
     <div
       className={`start-page${over ? " over" : ""}`}
@@ -246,28 +378,20 @@ export function Start({
             </Key>
           )}
         </div>
-        {opening && !listed && (opening.error || slow) && (
-          <div className={`start-opening${opening.error ? " bad" : ""}`} role={opening.error ? "alert" : "status"}>
-            {opening.error ? <Icon name="error" /> : <Spinner size={16} />}
-            <span>
-              <b>{opening.error ? `Couldn't open ${opening.name}` : `Opening ${opening.name}…`}</b>
-              {opening.error && <small>{opening.error}</small>}
-            </span>
-          </div>
-        )}
-        {opening && !listed && long && <OpenMore opening={opening} className="start-more" />}
+        <StartOpening app={app} hubs={hubs} hubOnly={hubOnly} recent={recent} opening={opening} />
         {onDrop && <div className="start-drop">or drop {drops} here</div>}
       </div>
       <div className="start-recent">
-        {none ? (
-          <p className="start-none">Nothing opened yet: what you open shows here.</p>
-        ) : (
-          <>
-            {group(hubOnly ? "Hubs" : "Folders", hubOnly ? shown.hubs : shown.folders)}
-            {!hubOnly && group("Hubs", shown.hubs)}
-            {group("Files", shown.files)}
-          </>
-        )}
+        <StartRecent
+          app={app}
+          hubs={hubs}
+          hubOnly={hubOnly}
+          recent={recent}
+          home={home}
+          now={now}
+          opening={opening}
+          onRecent={onRecent}
+        />
       </div>
     </div>
   );

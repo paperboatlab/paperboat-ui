@@ -109,6 +109,7 @@ export function useHubPeople(base: string | undefined, options: HubPeopleOptions
   }, [client, refresh, gone]);
 
   const actions = useMemo(() => {
+    if (!client) return undefined;
     const named = (id: string) => last.current?.people.find((p) => p.id === id)?.name || "that person";
     const after = async <T>(
       failed: KitMessageId,
@@ -116,7 +117,7 @@ export function useHubPeople(base: string | undefined, options: HubPeopleOptions
       name: string | null = null,
     ): Promise<T> => {
       try {
-        return await run(client!);
+        return await run(client);
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         latest.current.show?.(kitToast(failed, name === null ? { error } : { name, error }));
@@ -145,7 +146,7 @@ export function useHubPeople(base: string | undefined, options: HubPeopleOptions
     });
   }, []);
 
-  if (!client) return undefined;
+  if (!client || !actions) return undefined;
   const mine = read.base === base ? read : {};
   return { data: mine.data, error: mine.error, gone: mine.gone, refresh, actions, held, hold };
 }
