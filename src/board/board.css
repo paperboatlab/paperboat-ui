@@ -44,9 +44,12 @@
 .board-deco-grip, .board-cell-grip { position: absolute; right: -6px; bottom: -6px; z-index: 4; width: 10px; height: 10px; border-radius: 3px; background: var(--surface-raised); box-shadow: 0 0 0 1.5px var(--accent-select); cursor: nwse-resize; touch-action: none; }
 /* on a page the corner is a key of the Board, not a part of the page: its own size however small the page is shown */
 .board-page :is(.board-deco-grip, .board-cell-grip) { zoom: calc(1 / var(--page-zoom)); }
-/* bare (Board's `bare`): nothing over a card until the pointer or the keyboard is in it */
+/* bare (Board's `bare`): nothing over a card until the pointer or the keyboard is in it; the card's bounds show with
+   its corner on both plain and live cards, while a live card's stronger edge-drag cue still belongs to its band alone */
 .board-grid.bare .board-cell-grip { opacity: 0; transition: opacity var(--motion); }
 .board-grid.bare .board-cell:is(:hover, :focus-within, .spanning) > .board-cell-grip { opacity: 1; }
+.board-grid.bare.arranging .board-cell:has(> .board-cell-grip)::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius-md); box-shadow: 0 0 0 calc(1px / var(--page-zoom, 1)) var(--accent-select); opacity: 0; pointer-events: none; transition: opacity var(--motion); }
+.board-grid.bare.arranging .board-cell:has(> .board-cell-grip):is(:hover, :focus-within, .spanning):not(:focus-visible)::before { opacity: 1; }
 /* bare, a live card (BoardCard's `live`): its inside is left to itself, and it is dragged by a band round its edge, as
    wide on the screen however small a page is shown, half of it outside but never past the middle of the gap, so two
    cards' bands don't cross. The band draws nothing: the pointer says where it is, and the card's outline. The corner
