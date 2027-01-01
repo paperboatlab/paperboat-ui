@@ -111,6 +111,25 @@ test("Import › CSV refuses a time that goes back, or isn't a number", async ()
   await assert.rejects(csvResults("t\n0\n"), PbrError);
 });
 
+test("Import › CSV: a matrix element's id holds no bracket, its name keeps them", async () => {
+  const w = await csvResults('t (s),"R[1,1] (m)"\n0,1\n1,2\n', { created });
+  const r = await readResults(new Uint8Array(await new Response(w.zip()).arrayBuffer()));
+  assert.deepEqual(
+    r.signals.map((s) => [s.id, s.name, s.unit]),
+    [["R(1,1)", "R[1,1]", "m"]],
+  );
+  const t = await r.readTable("main");
+  assert.deepEqual([...t.t.values], [0, 1]);
+  assert.deepEqual([...(t["R(1,1)"].values as Float64Array)], [1, 2]);
+  // a name that holds no bracket is its own id and gets no name
+  const plain = await csvResults("t,x\n0,1\n", { created });
+  const p = await readResults(new Uint8Array(await new Response(plain.zip()).arrayBuffer()));
+  assert.deepEqual(
+    p.signals.map((s) => [s.id, s.name]),
+    [["x", undefined]],
+  );
+});
+
 test("a header's unit", () => {
   assert.deepEqual(csvHeader("motor.w (rad/s)"), { name: "motor.w", unit: "rad/s" });
   assert.deepEqual(csvHeader("speed"), { name: "speed", unit: "" });

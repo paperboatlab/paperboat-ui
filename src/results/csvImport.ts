@@ -21,10 +21,13 @@ export async function csvResults(
   const taken = new Set<string>();
   const columns = head.slice(1).map((cell, k) => {
     const { name, unit } = csvHeader(cell ?? "");
-    let id = name || `c${k + 1}`;
-    for (let n = 2; taken.has(id); n++) id = `${name || `c${k + 1}`}_${n}`;
+    // a signal's id holds no bracket (results.md): `R[1,1]` is the id `R(1,1)` with the name `R[1,1]`
+    const raw = name || `c${k + 1}`;
+    const base = raw.replaceAll("[", "(").replaceAll("]", ")");
+    let id = base;
+    for (let n = 2; taken.has(id); n++) id = `${base}_${n}`;
     taken.add(id);
-    return { id, unit: opts.units?.[name] ?? unit };
+    return { id, name: base === raw ? undefined : name, unit: opts.units?.[name] ?? unit };
   });
   // A column is numbers when every cell it has reads as one; else it is text.
   const numeric = columns.map((_, k) =>
@@ -53,6 +56,7 @@ export async function csvResults(
         signal: columns.map((c, k) => ({
           id: c.id,
           table: "main",
+          ...(c.name ? { name: c.name } : {}),
           ...(c.unit ? { unit: c.unit } : {}),
           ...(numeric[k] ? {} : { type: "text" }),
         })),
