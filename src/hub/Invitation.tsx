@@ -41,12 +41,13 @@ export function CopyLinkKey({
       icon={said === "copied" ? "check" : "copy"}
       className="pb-copy-link"
       disabled={disabled || !link}
-      onClick={() =>
-        void copyText(link!).then((ok) => {
+      onClick={() => {
+        if (!link) return;
+        void copyText(link).then((ok) => {
           setSaid(ok ? "copied" : "failed");
           if (ok) onCopied?.();
-        })
-      }
+        });
+      }}
     >
       {said === "copied" ? "Copied" : said === "failed" ? "Couldn't copy" : "Copy link"}
     </Key>
@@ -108,9 +109,10 @@ export function HubInvitationDialog({ people, onClose }: { people: HubPeopleStat
     };
     // the page closed under the window: what is known now decides, and the request outlives the page
     const leaving = (e: PageTransitionEvent) => {
-      if (e.persisted || !mine || copied.current) return;
-      const now = latest.current.data?.invitations.find((x) => x.id === mine!.id) ?? mine;
-      if (!inUse(now)) void actions.takeBack(mine.id);
+      const current = mine;
+      if (e.persisted || !current || copied.current) return;
+      const now = latest.current.data?.invitations.find((x) => x.id === current.id) ?? current;
+      if (!inUse(now)) void actions.takeBack(current.id);
     };
     window.addEventListener("pagehide", leaving);
     actions.invite(FIRST).then(
@@ -137,7 +139,7 @@ export function HubInvitationDialog({ people, onClose }: { people: HubPeopleStat
   // and stays used, also if that person is taken out again
   const taken = taker !== undefined;
   const held = made ? { many: made.many, may: made.may, days: daysOf(made.until) } : FIRST;
-  const ask = changing.reduce<InvitationAsk>((all, next) => ({ ...all, ...next }), held);
+  const ask: InvitationAsk = Object.assign({}, held, ...changing);
   const set = (next: Partial<InvitationAsk>) => {
     if (!made) return;
     const { id } = made;

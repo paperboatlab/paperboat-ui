@@ -169,9 +169,9 @@ export function HubSettings({
   );
   // keyed by the hub: a text typed for one is not written into the next
   const text = (key: "author" | "ignore", label: string, wide = false) => (
-    <label className={`well${wide ? " wide" : ""}`}>
+    <div className={`well${wide ? " wide" : ""}`}>
       <TextField key={hub.id} aria-label={label} value={values[key]} onDone={(v) => onSet(key, v)} />
-    </label>
+    </div>
   );
   return (
     <div className="hub-settings">
